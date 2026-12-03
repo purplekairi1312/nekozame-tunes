@@ -1312,6 +1312,23 @@ fn can_save(url: &str) -> bool {
     !(url.starts_with("find:") || url.starts_with("local:") || url.starts_with("podcast:") || url.is_empty())
 }
 
+/// a YouTube Music album or playlist opened. One that can't be read without the account (a
+/// private playlist of yours, a mix made for you) is read with it, when logged in
+fn open_youtube(url: &str) -> Result<(String, Vec<Track>), String> {
+    let first = yt::open(url);
+    if first.as_ref().is_ok_and(|(_, t)| !t.is_empty()) {
+        return first;
+    }
+    let with_account = url.split("list=").nth(1).map(|l| l.split('&').next().unwrap_or(l)).and_then(|list| {
+        let songs = account().ok()?.songs(list).ok()?;
+        (!songs.is_empty()).then(|| (String::new(), songs.into_iter().map(|e| e.track).collect::<Vec<Track>>()))
+    });
+    match with_account {
+        Some(found) => Ok(found),
+        None => first.map_err(|_| crate::i18n::t("This playlist couldn't be opened")),
+    }
+}
+
 fn shelf_name(key: &str) -> String {
     match key.split_once(':') {
         Some(("g", g)) => {
@@ -5535,7 +5552,7 @@ impl State {
                         if let Some(u) = url {
                             // (its real address, now it's known: what saving it needs)
                             let _ = tx.send(Msg::ListFound(n, u.clone()));
-                            return Msg::Opened(n, yt::open(&u));
+                            return Msg::Opened(n, open_youtube(&u));
                         }
                         // not there: the other places switched on (Bandcamp, SoundCloud, a server
                         // of yours), an album of that very name
@@ -5560,7 +5577,7 @@ impl State {
                         Some(s) => s.open(&url),
                         None if url.starts_with("podcast:") => nekozame_tunes_core::podcast::Podcasts.open(&url),
                         None if url.starts_with("bandcamp:") => crate::pages::Bandcamp.open(&url),
-                        None => yt::open(&url),
+                        None => open_youtube(&url),
                     })
                 });
             }
@@ -6763,11 +6780,11 @@ impl State {
                             use nekozame_tunes_core::search::{self, Kind};
                             let what = url["find:".len()..].replace('\u{1f}', " ");
                             match search::search(&what, Kind::Albums).ok().and_then(|f| f.into_iter().find_map(|x| if let Found::List { url, .. } = x { Some(url) } else { None })) {
-                                Some(u) => yt::open(&u),
+                                Some(u) => open_youtube(&u),
                                 None => Err(crate::i18n::t("Not on YouTube Music")),
                             }
                         }
-                        None => yt::open(&url),
+                        None => open_youtube(&url),
                     };
                     let _ = tx.send(Msg::QueueAll(r.map(|(_, t)| t), next));
                 });
