@@ -1,0 +1,979 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "HOME"
+msgstr "INICIO"
+
+msgid "SEARCH"
+msgstr "BUSCAR"
+
+msgid "LIBRARY"
+msgstr "BIBLIOTECA"
+
+msgid "RADIO"
+msgstr "RADIO"
+
+msgid "SETTINGS"
+msgstr "AJUSTES"
+
+msgid "Home"
+msgstr "Inicio"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Library"
+msgstr "Biblioteca"
+
+msgid "Radio"
+msgstr "Radio"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Getting your music ready…"
+msgstr "Preparando tu música…"
+
+msgid "Try again"
+msgstr "Reintentar"
+
+msgid "Pick some artists you like."
+msgstr "Elige algunos artistas que te gusten."
+
+msgid "Pick artists"
+msgstr "Elegir artistas"
+
+msgid "More on the way…"
+msgstr "Vienen más…"
+
+msgid "Podcasts"
+msgstr "Podcasts"
+
+msgid "Artists"
+msgstr "Artistas"
+
+msgid "Songs, artists, albums"
+msgstr "Canciones, artistas, álbumes"
+
+msgid "Nothing found"
+msgstr "No se ha encontrado nada"
+
+msgid "Searched lately"
+msgstr "Búsquedas recientes"
+
+msgid "Played lately"
+msgstr "Escuchado recientemente"
+
+msgid "Search for something to start."
+msgstr "Busca algo para empezar."
+
+msgid "New playlist"
+msgstr "Lista nueva"
+
+msgid "All"
+msgstr "Todo"
+
+msgid "Liked"
+msgstr "Me gusta"
+
+msgid "Downloaded"
+msgstr "Descargadas"
+
+msgid "On this phone"
+msgstr "En el móvil"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "{n} song"
+msgid_plural "{n} songs"
+msgstr[0] "{n} canción"
+msgstr[1] "{n} canciones"
+
+msgid "Recent"
+msgstr "Recientes"
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Artist"
+msgstr "Artista"
+
+msgid "Find in the library"
+msgstr "Buscar en la biblioteca"
+
+msgid "Stations"
+msgstr "Emisoras"
+
+msgid "Podcasts or a feed's address"
+msgstr "Podcasts o la dirección de un feed"
+
+msgid "Stations, genres, countries"
+msgstr "Emisoras, géneros, países"
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Sources"
+msgstr "Fuentes"
+
+msgid "What you like"
+msgstr "Lo que te gusta"
+
+msgid "Nothing picked yet"
+msgstr "Nada elegido todavía"
+
+msgid "{} picked"
+msgstr "{} elegidos"
+
+msgid "Forget what it learned"
+msgstr "Olvidar lo aprendido"
+
+msgid "Sound"
+msgstr "Sonido"
+
+msgid "Equalizer"
+msgstr "Ecualizador"
+
+msgid "Not on this phone"
+msgstr "No disponible en este móvil"
+
+msgid "On"
+msgstr "Activado"
+
+msgid "Off"
+msgstr "Desactivado"
+
+msgid "Normalize volume"
+msgstr "Normalizar el volumen"
+
+msgid "Crossfade"
+msgstr "Fundido"
+
+msgid "None"
+msgstr "No"
+
+msgid "Appearance"
+msgstr "Apariencia"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Dark"
+msgstr "Oscuro"
+
+msgid "Dynamic color"
+msgstr "Color dinámico"
+
+msgid "Inverted colors"
+msgstr "Colores invertidos"
+
+msgid "Color blindness"
+msgstr "Daltonismo"
+
+msgid "Red-green"
+msgstr "Rojo-verde"
+
+msgid "Blue-yellow"
+msgstr "Azul-amarillo"
+
+msgid "High contrast"
+msgstr "Alto contraste"
+
+msgid "Visualizer"
+msgstr "Visualizador"
+
+msgid "Background opacity"
+msgstr "Opacidad del fondo"
+
+msgid "Less"
+msgstr "Menos"
+
+msgid "More"
+msgstr "Más"
+
+msgid "Still"
+msgstr "Quieto"
+
+msgid "Japanese headings"
+msgstr "Títulos en japonés"
+
+msgid "Icon"
+msgstr "Icono"
+
+msgid "Accounts"
+msgstr "Cuentas"
+
+msgid "Logged in"
+msgstr "Sesión iniciada"
+
+msgid "Logged in as {}"
+msgstr "Sesión iniciada como {0}"
+
+msgid "Not logged in"
+msgstr "Sin iniciar sesión"
+
+msgid "Log out"
+msgstr "Cerrar sesión"
+
+msgid "Log in"
+msgstr "Iniciar sesión"
+
+msgid "Paste cookies"
+msgstr "Pegar cookies"
+
+msgid "Your data"
+msgstr "Tus datos"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "Import"
+msgstr "Importar"
+
+msgid "Play"
+msgstr "Reproducir"
+
+msgid "Subscribed"
+msgstr "Suscrito"
+
+msgid "Subscribe"
+msgstr "Suscribirse"
+
+msgid "Loading…"
+msgstr "Cargando…"
+
+msgid "Nothing here yet"
+msgstr "Aquí no hay nada todavía"
+
+msgid "Songs"
+msgstr "Canciones"
+
+msgid "Albums"
+msgstr "Álbumes"
+
+msgid "Singles"
+msgstr "Sencillos"
+
+msgid "Similar artists"
+msgstr "Artistas parecidos"
+
+msgid "Queue"
+msgstr "Cola"
+
+msgid "Playlist name"
+msgstr "Nombre de la lista"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Nothing in the queue"
+msgstr "No hay nada en la cola"
+
+msgid "Lyrics"
+msgstr "Letra"
+
+msgid "Playing"
+msgstr "Reproduciendo"
+
+msgid "Nothing yet"
+msgstr "Nada en reproducción"
+
+msgid "Photo: "
+msgstr "Foto: "
+
+msgid "On air"
+msgstr "En directo"
+
+msgid "Add to playlist"
+msgstr "Añadir a una lista"
+
+msgid "Make"
+msgstr "Crear"
+
+msgid "Sleep timer"
+msgstr "Temporizador"
+
+msgid "{} minutes"
+msgstr "{} minutos"
+
+msgid "When this song ends"
+msgstr "Al acabar esta canción"
+
+msgid "Speed"
+msgstr "Velocidad"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Bass"
+msgstr "Graves"
+
+msgid "Space"
+msgstr "Espacio"
+
+msgid "A cookies.txt of bandcamp.com from a browser you're logged in with."
+msgstr "Un archivo cookies.txt de bandcamp.com, exportado de un navegador en el que hayas iniciado sesión."
+
+msgid "A cookies.txt of youtube.com from a browser you're logged in with."
+msgstr "Un archivo cookies.txt de youtube.com, exportado de un navegador en el que hayas iniciado sesión."
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Add"
+msgstr "Añadir"
+
+msgid "Address"
+msgstr "Dirección"
+
+msgid "User (none with an API key)"
+msgstr "Usuario (no hace falta con clave de API)"
+
+msgid "User"
+msgstr "Usuario"
+
+msgid "Password or API key"
+msgstr "Contraseña o clave de API"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Where's your music?"
+msgstr "¿Dónde está tu música?"
+
+msgid "Select what to add."
+msgstr "Selecciona qué añadir."
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Log in to Bandcamp?"
+msgstr "¿Iniciar sesión en Bandcamp?"
+
+msgid "Log in to YouTube Music?"
+msgstr "¿Iniciar sesión en YouTube Music?"
+
+msgid "Your purchases and wishlist show up here."
+msgstr "Aquí aparecen tus compras y tu lista de deseos."
+
+msgid "Your likes and playlists are saved to your YouTube Music account."
+msgstr "Tus «Me gusta» y tus listas se guardan en tu cuenta de YouTube Music."
+
+msgid "Not now"
+msgstr "Ahora no"
+
+msgid "You can do it later in Settings → Bandcamp."
+msgstr "Puedes hacerlo más tarde en Ajustes → Bandcamp."
+
+msgid "You can do it later in Settings → YouTube Music."
+msgstr "Puedes hacerlo más tarde en Ajustes → YouTube Music."
+
+msgid "What do you like?"
+msgstr "¿Qué te gusta?"
+
+msgid "Tap the artists you like. More like them come up as you go."
+msgstr "Toca los artistas que te gusten. Irán saliendo más parecidos."
+
+msgid "Genres, artists"
+msgstr "Géneros, artistas"
+
+msgid "Skip"
+msgstr "Omitir"
+
+msgid "Add a podcast"
+msgstr "Añadir un podcast"
+
+msgid "Add a station"
+msgstr "Añadir una emisora"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "The feed's address"
+msgstr "La dirección del feed"
+
+msgid "The stream's address"
+msgstr "La dirección de la emisión"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "Picture"
+msgstr "Imagen"
+
+msgid "Gradient"
+msgstr "Degradado"
+
+msgid "Preset"
+msgstr "Preset"
+
+msgid "Shows while music plays"
+msgstr "Se ve mientras suena la música"
+
+msgid "All presets"
+msgstr "Todos los presets"
+
+msgid "Only favourites"
+msgstr "Solo favoritos"
+
+msgid "Winamp skins"
+msgstr "Skins de Winamp"
+
+msgid "The player as a Winamp window, drawn from a classic skin (.wsz)."
+msgstr "El reproductor como una ventana de Winamp, dibujada con un skin clásico (.wsz)."
+
+msgid "The app's own player"
+msgstr "El reproductor de la app"
+
+msgid "Open a skin file"
+msgstr "Abrir un archivo de skin"
+
+msgid "Winamp Skin Museum"
+msgstr "Winamp Skin Museum"
+
+msgid "Search skins"
+msgstr "Buscar skins"
+
+msgid "None found"
+msgstr "No hay"
+
+msgid "The skins are fetched from skins.webamp.org when you pick one. They belong to the people who made them."
+msgstr "Los skins se descargan de skins.webamp.org cuando eliges uno. Pertenecen a quienes los hicieron."
+
+msgid "Choose your own"
+msgstr "Elegir la tuya"
+
+msgid "Back to the default"
+msgstr "Volver a la predeterminada"
+
+msgid "The visualizer moves while music plays"
+msgstr "El visualizador se mueve mientras suena música"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Reduce flashing"
+msgstr "Reducir destellos"
+
+msgid "Smooths sudden flashes in the visualizer and dims it. It can't promise a picture that is safe with photosensitive epilepsy."
+msgstr "Suaviza los destellos bruscos del visualizador y lo oscurece. No puede garantizar una imagen segura con epilepsia fotosensible."
+
+msgid "Preamp"
+msgstr "Preamplificador"
+
+msgid "Presets"
+msgstr "Presets"
+
+msgid "Search presets"
+msgstr "Buscar presets"
+
+msgid "Favourites"
+msgstr "Favoritos"
+
+msgid "Play only favourites"
+msgstr "Reproducir solo los favoritos"
+
+msgid "No favourites yet: tap a preset's heart to keep it."
+msgstr "Aún no hay favoritos: toca el corazón de un preset para guardarlo."
+
+msgid "No presets found"
+msgstr "No se han encontrado presets"
+
+msgid "Search to see the rest"
+msgstr "Busca para ver el resto"
+
+msgid "Browse, search and pick them; your favourites"
+msgstr "Explóralos, búscalos y elígelos; tus favoritos"
+
+msgid "Cover"
+msgstr "Carátula"
+
+msgid "Like"
+msgstr "Me gusta"
+
+msgid "Playlist"
+msgstr "Lista"
+
+msgid "Colors"
+msgstr "Colores"
+
+msgid "Skin and icon"
+msgstr "Skin e icono"
+
+msgid "Smooths sudden flashes and dims the visualizer. Not a guarantee of safety with photosensitive epilepsy."
+msgstr "Suaviza los destellos bruscos y oscurece el visualizador. No garantiza seguridad con epilepsia fotosensible."
+
+msgid "Browse, search, favourites"
+msgstr "Explorar, buscar, favoritos"
+
+msgid "App icon"
+msgstr "Icono de la app"
+
+msgid "Your listening"
+msgstr "Lo que escuchas"
+
+msgid "Top artists, songs and albums, counted on this phone"
+msgstr "Artistas, canciones y álbumes más escuchados, contados en este teléfono"
+
+msgid "Add plays to YouTube Music history"
+msgstr "Añadir lo que suena al historial de YouTube Music"
+
+msgid "Last 30 days"
+msgstr "Últimos 30 días"
+
+msgid "Last 12 months"
+msgstr "Últimos 12 meses"
+
+msgid "All time"
+msgstr "Siempre"
+
+msgid "Nothing counted yet. Every song you play from now on is counted here, on this phone only."
+msgstr "Aún no hay nada contado. Cada canción que escuches a partir de ahora se cuenta aquí, solo en este teléfono."
+
+msgid "Top artists"
+msgstr "Artistas más escuchados"
+
+msgid "Top songs"
+msgstr "Canciones más escuchadas"
+
+msgid "Top albums"
+msgstr "Álbumes más escuchados"
+
+msgid "Shortcut with your own picture"
+msgstr "Acceso directo con tu propia imagen"
+
+msgid "{}× longer"
+msgstr "{}× más larga"
+
+msgid "Hidden artists"
+msgstr "Artistas ocultos"
+
+msgid "No hidden artists"
+msgstr "No hay artistas ocultos"
+
+msgid "Artists you hid aren't shown in search, on Home or in radios. Hide one from a song's menu (hold the song): Never show this artist."
+msgstr "Los artistas que ocultas no aparecen en la búsqueda, en Inicio ni en las radios. Oculta uno desde el menú de una canción (mantenla pulsada): No mostrar nunca a este artista."
+
+msgid "Artists MusicBrainz doesn't know"
+msgstr "Artistas que MusicBrainz no conoce"
+
+msgid "As they come"
+msgstr "Tal como llegan"
+
+msgid "Lower in search"
+msgstr "Más abajo en la búsqueda"
+
+msgid "Hide in search"
+msgstr "Ocultar en la búsqueda"
+
+msgid "Helps against mass-made AI music in YouTube Music's search. A small real band nobody has added to MusicBrainz yet is unknown too."
+msgstr "Ayuda contra la música hecha en masa con IA en la búsqueda de YouTube Music. Un grupo pequeño y real que nadie ha añadido aún a MusicBrainz también es desconocido."
+
+msgid "Your {} in music"
+msgstr "Tu {} en música"
+
+msgid "Your artist of the year"
+msgstr "Tu artista del año"
+
+msgid "Your song of the year"
+msgstr "Tu canción del año"
+
+msgid "Your album of the year"
+msgstr "Tu álbum del año"
+
+msgid "That was your {}"
+msgstr "Ese fue tu {}"
+
+msgid "Counted on this phone only, from what you played here. Nothing of it was sent anywhere."
+msgstr "Contado solo en este teléfono, con lo que has escuchado aquí. Nada de ello se ha enviado a ningún sitio."
+
+msgid "Rewind: your year so far"
+msgstr "Rewind: tu año hasta ahora"
+
+msgid "Lower"
+msgstr "Más abajo"
+
+msgid "Hide"
+msgstr "Ocultar"
+
+msgid "In YouTube Music's search. Helps against mass-made AI music. A small real band nobody has added to MusicBrainz yet is unknown too."
+msgstr "En la búsqueda de YouTube Music. Ayuda contra la música hecha en masa con IA. Un grupo pequeño y real que nadie ha añadido aún a MusicBrainz también es desconocido."
+
+msgid "Mono sound"
+msgstr "Sonido mono"
+
+msgid "Android does it for every app: Accessibility, Mono audio"
+msgstr "Android lo hace para todas las apps: Accesibilidad, Audio mono"
+
+msgid "Sync"
+msgstr "Sincronización"
+
+msgid "Search lyrics"
+msgstr "Buscar letra"
+
+msgid "Best match"
+msgstr "Mejor coincidencia"
+
+msgid "Automatic"
+msgstr "Automática"
+
+msgid "Earlier"
+msgstr "Antes"
+
+msgid "Later"
+msgstr "Después"
+
+msgid "Reset"
+msgstr "Restablecer"
+
+msgid "An hour long"
+msgstr "Una hora de duración"
+
+msgid "Paulstretch"
+msgstr "Paulstretch"
+
+msgid "800% slower"
+msgstr "800% más lento"
+
+msgid "Audacity's own"
+msgstr "El de Audacity"
+
+msgid "Ambient wash"
+msgstr "Ambiente"
+
+msgid "Drone"
+msgstr "Dron"
+
+msgid "Hi-fi engine"
+msgstr "Motor hi-fi"
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "The app decodes the music itself and keeps it in 32-bit float at the song's own sample rate, with its own equalizer and gapless playback. Stations and stretched songs still use Android's player."
+msgstr "La app decodifica la música ella misma y la mantiene en coma flotante de 32 bits a la frecuencia de muestreo de la canción, con su propio ecualizador y reproducción sin pausas. Las emisoras y las canciones estiradas siguen usando el reproductor de Android."
+
+msgid "Open music links and files with this app"
+msgstr "Abrir enlaces y archivos de música con esta app"
+
+msgid "YouTube Music, Bandcamp and SoundCloud links: turn them on in Android's \"Open by default\""
+msgstr "Enlaces de YouTube Music, Bandcamp y SoundCloud: actívalos en «Abrir de forma predeterminada» de Android"
+
+msgid "Paulstretch (Paul's Extreme Sound Stretch) is a program by Nasca Octavian Paul that makes a sound many times longer without changing its pitch. It smears the sound into a slow, smooth wash, which is how many ambient \"800% slower\" versions of songs are made. This is his code from Audacity's Paulstretch effect."
+msgstr "Paulstretch (Paul's Extreme Sound Stretch) es un programa de Nasca Octavian Paul que alarga un sonido muchas veces sin cambiar su tono. Difumina el sonido en una textura lenta y suave; así se hacen muchas versiones ambient «800% más lentas» de canciones. Este es su código del efecto Paulstretch de Audacity."
+
+msgid "This song: the engine, {} kHz, 32-bit float"
+msgstr "Esta canción: el motor, {} kHz, coma flotante de 32 bits"
+
+msgid "This song: the engine"
+msgstr "Esta canción: el motor"
+
+msgid "This song: Android's player"
+msgstr "Esta canción: el reproductor de Android"
+
+msgid "Headphone correction"
+msgstr "Corrección de auriculares"
+
+msgid "Output"
+msgstr "Salida"
+
+msgid "{} kHz, 32-bit float"
+msgstr "{} kHz, coma flotante de 32 bits"
+
+msgid "32-bit float"
+msgstr "coma flotante de 32 bits"
+
+msgid "Android's player (a station or a stretched song)"
+msgstr "El reproductor de Android (una emisora o una canción estirada)"
+
+msgid "Your headphones' model"
+msgstr "El modelo de tus auriculares"
+
+msgid "Turn off"
+msgstr "Desactivar"
+
+msgid "Profiles from AutoEq by Jaakko Pasanen, worked out from measurements of each model by oratory1990, crinacle, Rtings and others. They even out a headphone's sound toward the Harman target. Used as published, nothing added."
+msgstr "Perfiles de AutoEq, de Jaakko Pasanen, calculados a partir de mediciones de cada modelo hechas por oratory1990, crinacle, Rtings y otros. Igualan el sonido de unos auriculares hacia la curva Harman. Se usan tal como están publicados, sin añadir nada."
+
+msgid "Balance"
+msgstr "Balance"
+
+msgid "Centre"
+msgstr "Centro"
+
+msgid "Left {}%"
+msgstr "Izquierda {}%"
+
+msgid "Right {}%"
+msgstr "Derecha {}%"
+
+msgid "Headphones"
+msgstr "Auriculares"
+
+msgid "Measured by {}"
+msgstr "Medido por {}"
+
+msgid "An equalizer setting made for your headphones' model, from AutoEq."
+msgstr "Un ajuste de ecualizador hecho para el modelo de tus auriculares, de AutoEq."
+
+msgid "Pick your headphones' model and the app evens out their sound with an equalizer setting made for that model. The settings come from AutoEq by Jaakko Pasanen, worked out from measurements by oratory1990, crinacle, Rtings and others, toward the Harman target. The ones you pick are kept here."
+msgstr "Elige el modelo de tus auriculares y la app iguala su sonido con un ajuste de ecualizador hecho para ese modelo. Los ajustes son de AutoEq, de Jaakko Pasanen, calculados a partir de mediciones de oratory1990, crinacle, Rtings y otros, hacia la curva Harman. Los que elijas se guardan aquí."
+
+msgid "Your user token, from listenbrainz.org/settings"
+msgstr "Tu token de usuario, de listenbrainz.org/settings"
+
+msgid "User token"
+msgstr "Token de usuario"
+
+msgid "Reverb"
+msgstr "Reverberación"
+
+msgid "Places"
+msgstr "Lugares"
+
+msgid "Amount"
+msgstr "Cantidad"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Decay"
+msgstr "Caída"
+
+msgid "Distance"
+msgstr "Distancia"
+
+msgid "PlayStation: the console's own reverb, its formula and presets as documented in the PSX specifications. Places: the I3DL2 environment presets games used, played by this app's own reverb. Distance moves the music away from you."
+msgstr "PlayStation: la reverberación de la propia consola, con su fórmula y sus presets tal como están documentados en las especificaciones de PSX. Lugares: los presets de entorno I3DL2 que usaban los juegos, reproducidos por la reverberación propia de esta app. La distancia aleja la música de ti."
+
+msgid "Headphone surround"
+msgstr "Sonido envolvente en auriculares"
+
+msgid "For headphones. The music is spread over five speakers that aren't there, each reaching your ears as a measured head hears it (MIT's KEMAR measurements), so it sounds around you and in front of you."
+msgstr "Para auriculares. La música se reparte entre cinco altavoces que no existen, y cada uno llega a tus oídos como lo oye una cabeza medida (las mediciones KEMAR del MIT), así que suena a tu alrededor y delante de ti."
+
+msgid "5.1 speakers"
+msgstr "Altavoces 5.1"
+
+msgid "With a 5.1 output connected (HDMI or USB), stereo is spread over its six speakers, from the next song on. On anything else the music plays in stereo as always."
+msgstr "Con una salida 5.1 conectada (HDMI o USB), el estéreo se reparte entre sus seis altavoces, a partir de la siguiente canción. En cualquier otra salida la música suena en estéreo como siempre."
+
+msgid "{} kHz, 32-bit float, 5.1"
+msgstr "{} kHz, coma flotante de 32 bits, 5.1"
+
+msgid "Last.fm asks each app for an API key and secret: make yours at last.fm/api/account/create and paste both here."
+msgstr "Last.fm pide a cada app una clave de API y un secreto: crea los tuyos en last.fm/api/account/create y pega ambos aquí."
+
+msgid "API key"
+msgstr "Clave de API"
+
+msgid "Shared secret"
+msgstr "Secreto compartido"
+
+msgid "Edit details"
+msgstr "Editar detalles"
+
+msgid "Album"
+msgstr "Álbum"
+
+msgid "Year"
+msgstr "Año"
+
+msgid "Find on MusicBrainz"
+msgstr "Buscar en MusicBrainz"
+
+msgid "Keep in the app"
+msgstr "Guardar en la app"
+
+msgid "Write into the file"
+msgstr "Escribir en el archivo"
+
+msgid "\"Keep in the app\" leaves the file as it is: only this app shows the new details. \"Write into the file\" changes the file's own tags and cover, for every player; Android may ask you to allow it."
+msgstr "\"Guardar en la app\" deja el archivo como está: solo esta app muestra los nuevos detalles. \"Escribir en el archivo\" cambia las etiquetas y la carátula del propio archivo, para cualquier reproductor; Android puede pedirte permiso."
+
+msgid "L"
+msgstr "I"
+
+msgid "R"
+msgstr "D"
+
+msgid "Standard"
+msgstr "Estándar"
+
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+msgid "General"
+msgstr "General"
+
+msgid "Playback"
+msgstr "Reproducción"
+
+msgid "Recommendations"
+msgstr "Recomendaciones"
+
+msgid "Surround and reverb"
+msgstr "Envolvente y reverberación"
+
+msgid "Stereo"
+msgstr "Estéreo"
+
+msgid "Artists you like"
+msgstr "Artistas que te gustan"
+
+msgid "Unknown artists"
+msgstr "Artistas desconocidos"
+
+msgid "Reset recommendations"
+msgstr "Restablecer recomendaciones"
+
+msgid "Open links with this app"
+msgstr "Abrir enlaces con esta app"
+
+msgid "Listening stats"
+msgstr "Estadísticas de escucha"
+
+msgid "Player"
+msgstr "Reproductor"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Data"
+msgstr "Datos"
+
+msgid "App language"
+msgstr "Idioma de la app"
+
+msgid "Loudness normalization"
+msgstr "Normalización de volumen"
+
+msgid "Backup"
+msgstr "Copia de seguridad"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Less AI music"
+msgstr "Menos música de IA"
+
+msgid "Lower in searches"
+msgstr "Bajar en las búsquedas"
+
+msgid "Hide in searches"
+msgstr "Ocultar en las búsquedas"
+
+msgid "This is only an attempt. Nothing can tell for sure whether a song was made by AI, so some AI music will still show, and a real artist can be caught by mistake. It works on YouTube Music's search results. An artist you picked or follow is never touched. Release dates come from Deezer, the rest from MusicBrainz and YouTube."
+msgstr "Esto es solo un intento. Nada puede saber con certeza si una canción está hecha con IA, así que seguirá apareciendo algo de música de IA, y un artista real puede caer por error. Actúa sobre los resultados de búsqueda de YouTube Music. Un artista que hayas elegido o que sigas nunca se toca. Las fechas de lanzamiento son de Deezer; el resto, de MusicBrainz y YouTube."
+
+msgid "Counts as AI or mass-made"
+msgstr "Cuenta como IA o hecho en masa"
+
+msgid "YouTube labels the song \"Made with AI\""
+msgstr "YouTube etiqueta la canción como \"Hecho con IA\""
+
+msgid "The artist releases a great many albums and singles a year, with nothing before 2023"
+msgstr "El artista publica muchísimos álbumes y sencillos al año, y nada antes de 2023"
+
+msgid "Over {} a year"
+msgstr "Más de {} al año"
+
+msgid "MusicBrainz users tagged the artist as AI-generated (a loose tag)"
+msgstr "Usuarios de MusicBrainz han etiquetado al artista como generado por IA (etiqueta poco fiable)"
+
+msgid "Nothing at all is known about the artist (strict: catches new real artists too)"
+msgstr "No se sabe nada del artista (estricto: también afecta a artistas reales nuevos)"
+
+msgid "Counts as a real artist"
+msgstr "Cuenta como artista real"
+
+msgid "Is on MusicBrainz"
+msgstr "Está en MusicBrainz"
+
+msgid "Has a site of their own, Bandcamp, Discogs, Wikipedia or concert pages"
+msgstr "Tiene web propia, Bandcamp, Discogs, Wikipedia o páginas de conciertos"
+
+msgid "Released music before 2023"
+msgstr "Publicó música antes de 2023"
+
+msgid "Storage"
+msgstr "Almacenamiento"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Clear"
+msgstr "Borrar"
+
+msgid "What the app keeps on this phone, besides the app itself. Music you stream and covers are not kept. What you clear here is fetched again when it's needed."
+msgstr "Lo que la app guarda en este teléfono, además de la propia app. La música que escuchas en línea y las carátulas no se guardan. Lo que borres aquí se vuelve a descargar cuando haga falta."
+
+msgid "Feedback"
+msgstr "Realimentación"
+
+msgid "Damping"
+msgstr "Amortiguación"
+
+msgid "Width"
+msgstr "Anchura"
+
+msgid "Mix"
+msgstr "Mezcla"
+
+msgid "Rooms"
+msgstr "Salas"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Lo-fi"
+msgstr "Lo-fi"
+
+msgid "Sample rate"
+msgstr "Frecuencia de muestreo"
+
+msgid "Full"
+msgstr "Completa"
+
+msgid "Anti-aliasing"
+msgstr "Antialiasing"
+
+msgid "Low-pass before"
+msgstr "Paso bajo antes"
+
+msgid "Low-pass after"
+msgstr "Paso bajo después"
+
+msgid "Input"
+msgstr "Entrada"
+
+msgid "Left"
+msgstr "Izquierda"
+
+msgid "Right"
+msgstr "Derecha"
+
+msgid "Mid"
+msgstr "Centro"
+
+msgid "PlayStation: the console's own reverb, its formula and presets as documented in the PSX specifications, with the Size, Feedback, Damping and Width controls of GameVerb's PSX mode. Places: the I3DL2 environment presets games used, played by this app's own reverb. Lo-fi: a console's sample rate and low-pass filters before and after the room."
+msgstr "PlayStation: la reverberación de la propia consola, con su fórmula y sus presets tal como están documentados en las especificaciones de PSX, y los controles Tamaño, Realimentación, Amortiguación y Anchura del modo PSX de GameVerb. Lugares: los presets de entorno I3DL2 que usaban los juegos, reproducidos por la reverberación propia de esta app. Lo-fi: la frecuencia de muestreo de una consola y filtros paso bajo antes y después de la sala."
+
+msgid "Top songs"
+msgstr "Canciones destacadas"
+
+msgid "MusicBrainz users tagged the artist as AI-generated"
+msgstr "Usuarios de MusicBrainz han etiquetado al artista como generado por IA"

@@ -1,0 +1,14 @@
+# nekozame's own F-Droid repo (auto-release.sh makes it with fdroidserver). No secrets here:
+# the key's password comes from the environment.
+repo_url: https://purplekairi1312.github.io/fdroid/repo
+repo_name: nekozame
+repo_description: nekozame's apps, built from their source and signed by purplekairi1312.
+repo_icon: repo-icon.png
+# (no archive: auto-release.sh keeps the three newest APKs itself)
+archive_older: 0
+sdk_path: /sdk
+keystore: /keys/fdroid-repo.p12
+repo_keyalias: nekozame-fdroid
+keystorepass: {env: FDROID_PASS}
+keypass: {env: FDROID_PASS}
+keydname: CN=purplekairi1312, O=nekozame

@@ -1,0 +1,1638 @@
+// The tabs' pages (Home, Search, Library, Radio, Settings) and the pages opened over them (an
+// album or playlist, an artist).
+
+import { ListView } from "std-widgets.slint";
+import { Theme, Ic } from "theme.slint";
+import { App, Row, Feature, Shelf } from "state.slint";
+import { Sym, IconButton, Pill, Chip, Field, Photo, Caption, PageHeading, SectionHeader, SongRow, Tile, TileShelf, SongGrid, Switch, SettingRow, InfoText, Empty, Press, Slider, QBadge } from "widgets.slint";
+
+// room left at the bottom of every page for the mini player
+export global Room {
+    in-out property <length> bottom: 0px;
+    in-out property <bool> wide;
+}
+
+// a page's top: its name, and whatever goes at its end
+component Top inherits HorizontalLayout {
+    in property <string> title;
+    padding-left: Theme.s4;
+    padding-right: Theme.s2;
+    padding-top: Theme.s3;
+    height: 64px;
+    PageHeading {
+        text: root.title;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    @children
+}
+
+// ---------------------------------------------------------------- Home
+
+export component HomePage inherits Rectangle {
+    flick := Flickable {
+        content-height: col.preferred-height;
+        content-width: self.width;
+        col := VerticalLayout {
+            width: flick.width;
+            padding-bottom: Room.bottom;
+            spacing: Theme.s2;
+            Top {
+                title: @tr("Home");
+                IconButton {
+                    icon: "tune";
+                    clicked => { App.open-tastes(); }
+                }
+            }
+            if App.for-you-busy && App.home.length == 0: Empty {
+                icon: "wave";
+                text: @tr("Getting your music ready…");
+                height: 220px;
+            }
+            if !App.for-you-busy && App.home.length == 0 && App.home-status != "": VerticalLayout {
+                Empty {
+                    icon: "cloud-off";
+                    text: App.home-status;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Pill {
+                        text: @tr("Try again");
+                        icon: "refresh";
+                        clicked => { App.retry-home(); }
+                    }
+                }
+            }
+            if !App.for-you-busy && App.home.length == 0 && App.home-status == "": VerticalLayout {
+                Empty {
+                    icon: "note";
+                    text: @tr("Pick some artists you like.");
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Pill {
+                        text: @tr("Pick artists");
+                        primary: true;
+                        clicked => { App.open-tastes(); }
+                    }
+                }
+            }
+            for sh[si] in App.home: VerticalLayout {
+                spacing: 0px;
+                SectionHeader {
+                    padding-left: Theme.s4;
+                    padding-right: Theme.s1;
+                    title: sh.title;
+                    playable: sh.playable;
+                    more: sh.items.length > 4 || sh.kind != 0;
+                    play => { App.home-play(si); }
+                    all => { App.home-all(si); }
+                }
+                if sh.kind == 0: SongGrid {
+                    items: sh.items;
+                    tapped(i) => { App.pick-home(si, i); }
+                    held(i) => { App.home-menu(si, i); }
+                }
+                if sh.kind != 0: TileShelf {
+                    items: sh.items;
+                    round: sh.kind == 2;
+                    size: Room.wide ? 160px : 136px;
+                    tapped(i) => { App.pick-home(si, i); }
+                    held(i) => { App.home-menu(si, i); }
+                }
+                Rectangle { height: Theme.s3; }
+            }
+            if App.for-you-busy && App.home.length > 0: Text {
+                text: @tr("More on the way…");
+                font-size: Theme.t-caption;
+                color: Theme.ink2;
+                horizontal-alignment: center;
+                height: 40px;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Search
+
+export component SearchPage inherits Rectangle {
+    property <bool> searched: App.query != "" || App.results.length > 0 || App.busy;
+    VerticalLayout {
+        Top {
+            title: @tr("Search");
+            IconButton {
+                icon: "folder";
+                clicked => { App.open-setup(); }
+            }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s2;
+            Field {
+                search: true;
+                placeholder: App.kind == 4 ? @tr("Podcasts") : App.kind == 5 ? @tr("Artists") : @tr("Songs, artists, albums");
+                text <=> App.query;
+                accepted(q) => { App.search(q); }
+                edited(q) => {
+                    if q == "" {
+                        App.search("");
+                    } else {
+                        App.search-typed(q);
+                    }
+                }
+            }
+        }
+        // where to look, and for what: always there, so it can be chosen before typing
+        Flickable {
+            height: 44px;
+            content-width: chiprow.preferred-width;
+            content-height: self.height;
+            interactive: chiprow.preferred-width > self.width;
+            chiprow := HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: Theme.s2;
+                for c in App.chips: Chip {
+                    text: c.label;
+                    on: App.kind == c.code;
+                    clicked => { App.set-kind(c.code); }
+                }
+            }
+        }
+        if App.busy: Rectangle {
+            height: 3px;
+            clip: true;
+            Rectangle {
+                width: parent.width * 0.3;
+                x: parent.width * (mod(animation-tick() / 1ms, 1400) / 1400) * 1.3 - self.width;
+                background: Theme.accent;
+            }
+        }
+        if root.searched && !App.busy && App.status != "": Empty {
+            icon: App.status == @tr("Nothing found") ? "search" : "cloud-off";
+            text: App.status;
+            vertical-stretch: 1;
+        }
+        if (root.searched && App.status == "") || App.busy: ListView {
+            vertical-stretch: 1;
+            for r[i] in App.results: SongRow {
+                item: r;
+                show-more: r.kind != 3;
+                init => { App.need-art(0, i); }
+                tapped => { App.pick-result(i); }
+                held => { App.result-menu(i); }
+            }
+        }
+        if !root.searched: Flickable {
+            vertical-stretch: 1;
+            content-height: home.preferred-height;
+            content-width: self.width;
+            home := VerticalLayout {
+                padding-bottom: Room.bottom;
+                spacing: Theme.s2;
+                if App.recent.length > 0: VerticalLayout {
+                    SectionHeader {
+                        padding-left: Theme.s4;
+                        title: @tr("Searched lately");
+                    }
+                    Flickable {
+                        height: 40px;
+                        content-width: rr.preferred-width;
+                        content-height: self.height;
+                        interactive: rr.preferred-width > self.width;
+                        rr := HorizontalLayout {
+                            padding-left: Theme.s4;
+                            padding-right: Theme.s4;
+                            spacing: Theme.s2;
+                            for q in App.recent: Chip {
+                                y: 4px;
+                                text: q;
+                                clicked => { App.recent-search(q); }
+                            }
+                        }
+                    }
+                }
+                if App.played.length > 0: VerticalLayout {
+                    SectionHeader {
+                        padding-left: Theme.s4;
+                        title: @tr("Played lately");
+                    }
+                    TileShelf {
+                        items: App.played;
+                        size: 120px;
+                        tapped(i) => { App.pick-played(i); }
+                        held(i) => { App.played-menu(i); }
+                    }
+                }
+                if App.recent.length == 0 && App.played.length == 0: Empty {
+                    icon: "search";
+                    text: @tr("Search for something to start.");
+                    height: 240px;
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Library
+
+export component LibraryPage inherits Rectangle {
+    property <bool> finding;
+    VerticalLayout {
+        Top {
+            title: @tr("Library");
+            if App.logged-in: IconButton {
+                icon: "refresh";
+                clicked => { App.read-youtube(); }
+            }
+        }
+        // the playlists, a shelf of their own
+        Flickable {
+            height: plrow.preferred-height;
+            content-width: plrow.preferred-width;
+            content-height: self.height;
+            interactive: plrow.preferred-width > self.width;
+            plrow := HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                spacing: Theme.s3;
+                // a new playlist
+                VerticalLayout {
+                    width: 96px;
+                    spacing: Theme.s1;
+                    Rectangle {
+                        height: 96px;
+                        border-radius: 4px;
+                        border-width: Theme.line;
+                        border-color: Theme.ink.with-alpha(0.35);
+                        background: nta.pressed ? Theme.press : transparent;
+                        Sym {
+                            name: "add";
+                            size: 32px;
+                            tint: Theme.ink2;
+                        }
+                        nta := TouchArea {
+                            clicked => { App.pick-open = true; }
+                        }
+                    }
+                    Text {
+                        text: @tr("New playlist");
+                        font-size: 13px;
+                        font-weight: 700;
+                        color: Theme.ink2;
+                        overflow: elide;
+                    }
+                }
+                for p[i] in App.playlists: VerticalLayout {
+                    width: 96px;
+                    spacing: Theme.s1;
+                    init => { App.need-art(3, i); }
+                    Photo {
+                        height: 96px;
+                        source: p.image;
+                        has-image: p.has-image;
+                        Press {
+                            tapped => { App.open-playlist(i); }
+                        }
+                    }
+                    Caption {
+                        text: p.title;
+                        size: 13px;
+                    }
+                    Text {
+                        text: p.right;
+                        font-size: Theme.t-caption;
+                        color: Theme.ink2;
+                    }
+                }
+            }
+        }
+        // the songs: which, and how they're ordered
+        Flickable {
+            height: 48px;
+            content-width: libchips.preferred-width;
+            content-height: self.height;
+            interactive: libchips.preferred-width > self.width;
+            libchips := HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                spacing: Theme.s2;
+                for c[i] in [@tr("All"), @tr("Liked"), @tr("Downloaded"), @tr("On this phone"), @tr("History"), @tr("Artists")]: Chip {
+                    text: c;
+                    on: App.lib-filter == i;
+                    clicked => { App.set-lib-filter(i); }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s2;
+            height: 48px;
+            Text {
+                text: @tr("{n} song" | "{n} songs" % App.lib-rows.length);
+                font-size: Theme.t-caption;
+                font-weight: 700;
+                color: Theme.ink2;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            IconButton {
+                icon: "shuffle";
+                enabled: App.lib-rows.length > 0;
+                clicked => { App.lib-shuffle(); }
+            }
+            Rectangle {
+                width: 48px;
+                IconButton {
+                    icon: "sort";
+                    clicked => { App.set-lib-sort(mod(App.lib-sort + 1, 3)); }
+                }
+            }
+            Text {
+                text: App.lib-sort == 0 ? @tr("Recent") : App.lib-sort == 1 ? @tr("Title") : @tr("Artist");
+                font-size: Theme.t-caption;
+                color: Theme.ink2;
+                vertical-alignment: center;
+                width: 56px;
+            }
+            IconButton {
+                icon: root.finding ? "close" : "search";
+                clicked => {
+                    root.finding = !root.finding;
+                    if !root.finding {
+                        App.lib-search("");
+                    }
+                }
+            }
+        }
+        if root.finding: HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s2;
+            Field {
+                search: true;
+                placeholder: @tr("Find in the library");
+                edited(t) => { App.lib-search(t); }
+                accepted(t) => { App.lib-search(t); }
+            }
+        }
+        if App.lib-rows.length == 0: Empty {
+            vertical-stretch: 1;
+            icon: App.lib-filter == 1 ? "heart" : App.lib-filter == 2 ? "download" : App.lib-filter == 5 ? "person" : "note";
+            text: App.lib-empty;
+        }
+        if App.lib-rows.length > 0: ListView {
+            vertical-stretch: 1;
+            for r[i] in App.lib-rows: SongRow {
+                item: r;
+                init => { App.need-art(5, i); }
+                tapped => { App.pick-lib(i); }
+                held => { App.lib-menu(i); }
+            }
+        }
+        Rectangle { height: Room.bottom; }
+    }
+}
+
+// ---------------------------------------------------------------- Radio
+
+export component RadioPage inherits Rectangle {
+    VerticalLayout {
+        Top {
+            title: @tr("Radio");
+            // a station by its address, or a podcast by name or feed
+            IconButton {
+                icon: "add";
+                clicked => { App.add-open = true; }
+            }
+        }
+        // stations or podcasts
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-bottom: Theme.s2;
+            spacing: Theme.s2;
+            alignment: start;
+            // (each only when its source is switched on)
+            if App.radio-on: Chip {
+                text: @tr("Stations");
+                on: App.radio-kind == 0;
+                clicked => { App.set-radio-kind(0); }
+            }
+            if App.podcast-on: Chip {
+                text: @tr("Podcasts");
+                on: App.radio-kind == 1;
+                clicked => { App.set-radio-kind(1); }
+            }
+        }
+        // neither switched on: said, with the way to switch them on
+        if !App.radio-on && !App.podcast-on: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            Empty {
+                icon: "radio";
+                text: @tr("Internet radio and podcasts are switched off.");
+            }
+            HorizontalLayout {
+                alignment: center;
+                Pill {
+                    text: @tr("Choose sources");
+                    primary: true;
+                    clicked => { App.open-setup(); }
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+        if App.radio-on || App.podcast-on: HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s2;
+            Field {
+                search: true;
+                placeholder: App.radio-kind == 1 ? @tr("Podcasts or a feed's address") : @tr("Stations, genres, countries");
+                accepted(q) => { App.search-radio(q); }
+                edited(q) => {
+                    if q == "" {
+                        App.search-radio("");
+                    }
+                }
+            }
+        }
+        if App.podcast-on && App.radio-kind == 1 && App.pods.length == 0 && !App.radio-busy: Empty {
+            vertical-stretch: 1;
+            icon: "podcast";
+            text: App.pods-status;
+        }
+        if App.podcast-on && App.radio-kind == 1 && App.pods.length > 0 && App.pods-note != "": HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-top: Theme.s2;
+            padding-bottom: Theme.s2;
+            Text {
+                text: App.pods-note;
+                font-size: 13px;
+                color: Theme.ink2;
+                wrap: word-wrap;
+            }
+        }
+        if App.podcast-on && App.radio-kind == 1 && App.pods.length > 0: ListView {
+            vertical-stretch: 1;
+            for r[i] in App.pods: SongRow {
+                item: r;
+                tapped => { App.pick-pod(i); }
+                held => { App.pod-menu(i); }
+            }
+        }
+        if App.radio-busy: Rectangle {
+            height: 3px;
+            clip: true;
+            Rectangle {
+                width: parent.width * 0.3;
+                x: parent.width * (mod(animation-tick() / 1ms, 1400) / 1400) * 1.3 - self.width;
+                background: Theme.accent;
+            }
+        }
+        if App.radio-kind == 0 && App.radio-on: ListView {
+            vertical-stretch: 1;
+            for r[i] in App.stations: Rectangle {
+                height: 72px;
+                background: sta.pressed ? Theme.press : transparent;
+                sta := Press {
+                    tapped => { App.pick-station(i); }
+                    held => { App.station-menu(i); }
+                }
+                HorizontalLayout {
+                    padding-left: Theme.s4;
+                    padding-right: Theme.s4;
+                    spacing: Theme.s3;
+                    Photo {
+                        y: 8px;
+                        width: 56px;
+                        height: 56px;
+                        pad: 3px;
+                        source: r.image;
+                        has-image: r.has-image;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: r.title;
+                            font-size: Theme.t-title;
+                            font-weight: 700;
+                            color: r.current ? Theme.accent : Theme.ink;
+                            overflow: elide;
+                        }
+                        Caption {
+                            text: r.tag;
+                            weight: 700;
+                            color: Theme.ink2;
+                        }
+                        if r.sub != "" || r.q != "": HorizontalLayout {
+                            spacing: 6px;
+                            // the station's sound, as its list says it
+                            if r.q != "": QBadge {
+                                y: (parent.height - self.height) / 2;
+                                text: r.q;
+                            }
+                            Text {
+                                text: r.sub;
+                                font-size: Theme.t-caption;
+                                color: Theme.ink2;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+                    if r.current: Sym {
+                        y: (parent.height - self.height) / 2;
+                        name: "wave";
+                        tint: Theme.accent;
+                    }
+                    // kept among your stations, or not: tapped, the other
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: r.liked ? "heart-fill" : "heart";
+                        size: 20px;
+                        tint: r.liked ? Theme.accent : Theme.ink2;
+                        clicked => { App.station-keep(i); }
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: "more";
+                        tint: Theme.ink2;
+                        size: 22px;
+                        clicked => { App.station-menu(i); }
+                    }
+                }
+            }
+        }
+        Rectangle { height: Room.bottom; }
+    }
+}
+
+// ---------------------------------------------------------------- Settings
+
+component Section inherits HorizontalLayout {
+    in property <string> text;
+    padding-left: Theme.s4;
+    height: 52px;
+    Text {
+        text: root.text;
+        font-family: Theme.black;
+        font-size: Theme.t-section;
+        color: Theme.ink1;
+        vertical-alignment: bottom;
+    }
+}
+
+// settings that belong together, on one card, under a small name
+component Group inherits VerticalLayout {
+    in property <string> caption;
+    padding-left: Theme.s3;
+    padding-right: Theme.s3;
+    padding-bottom: Theme.s3;
+    spacing: 4px;
+    if root.caption != "": Text {
+        text: root.caption;
+        font-size: Theme.t-caption;
+        font-weight: 800;
+        color: Theme.ink2;
+        height: 22px;
+        vertical-alignment: center;
+        x: Theme.s2;
+    }
+    Rectangle {
+        border-radius: 18px;
+        border-width: 1px;
+        border-color: Theme.hair;
+        background: Theme.ink.with-alpha(0.05);
+        clip: true;
+        VerticalLayout {
+            padding-top: 4px;
+            padding-bottom: 6px;
+            @children
+        }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    flick := Flickable {
+        // (not while the opacity slider is held: the page would scroll instead)
+        interactive: !opacity.held;
+        content-height: col.preferred-height;
+        content-width: self.width;
+        col := VerticalLayout {
+            width: flick.width;
+            padding-bottom: Room.bottom + Theme.s6;
+            Top {
+                title: @tr("Settings");
+            }
+            Section { text: @tr("General"); }
+            Group {
+                // the app's language: the phone's, or one picked here
+                lang := SettingRow {
+                    visible: App.languages;
+                    min-height: App.languages ? 56px : 0px;
+                    max-height: App.languages ? 10000px : 0px;
+                    property <bool> open;
+                    icon: "note";
+                    title: @tr("App language");
+                    value: App.language == 1 ? "English" : App.language == 2 ? "Español" : App.language == 3 ? "Català" : @tr("System");
+                    tapped => { self.open = !self.open; }
+                    Sym {
+                        y: (parent.height - self.height) / 2;
+                        name: "down";
+                        tint: Theme.ink2;
+                        rotation-angle: lang.open ? 180deg : 0deg;
+                    }
+                }
+                if lang.open: VerticalLayout {
+                    padding-left: 40px;
+                    for v[i] in [@tr("System"), "English", "Español", "Català"]: Rectangle {
+                        height: 48px;
+                        background: pick.pressed ? Theme.press : transparent;
+                        pick := TouchArea {
+                            clicked => {
+                                lang.open = false;
+                                App.set-language(i);
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: Theme.s4;
+                            padding-right: Theme.s4;
+                            Text {
+                                text: v;
+                                font-size: Theme.t-body;
+                                font-weight: App.language == i ? 700 : 400;
+                                color: App.language == i ? Theme.accent : Theme.ink;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            if App.language == i: Sym {
+                                y: (parent.height - self.height) / 2;
+                                name: "check";
+                                size: 20px;
+                                tint: Theme.accent;
+                            }
+                        }
+                    }
+                }
+                if App.folders.length > 0: SettingRow {
+                    icon: "folder";
+                    title: @tr("Music folders");
+                    value: App.folders-total;
+                    tapped => { App.folders-open = true; }
+                }
+                info2 := SettingRow {
+                    icon: "open";
+                    title: @tr("Open links with this app");
+                    info: @tr("YouTube Music, Bandcamp and SoundCloud links: turn them on in Android's \"Open by default\"");
+                    tapped => { App.open-defaults(); }
+                }
+                if info2.info-open: InfoText {
+                    text: @tr("YouTube Music, Bandcamp and SoundCloud links: turn them on in Android's \"Open by default\"");
+                }
+            }
+            Section { text: @tr("Player"); }
+            Group {
+                SettingRow {
+                    icon: "timer";
+                    title: @tr("Crossfade");
+                    tappable: false;
+                }
+                HorizontalLayout {
+                    padding-left: 56px;
+                    padding-right: Theme.s4;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s2;
+                    alignment: start;
+                    for v[i] in [0, 2, 5, 8, 12]: Chip {
+                        text: v == 0 ? @tr("None") : v + " s";
+                        on: App.crossfade == v;
+                        clicked => { App.set-crossfade(v); }
+                    }
+                }
+                SettingRow {
+                    icon: "wave";
+                    title: @tr("Loudness normalization");
+                    tapped => { App.set-levelling(!App.levelling); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.levelling;
+                        toggled => { App.set-levelling(!App.levelling); }
+                    }
+                }
+                if App.now-title != "": SettingRow {
+                    icon: "wave";
+                    title: @tr("Output");
+                    value: App.hifi-active ? (App.hifi-rate > 0 ? (App.hifi-six ? @tr("{} kHz, 32-bit float, 5.1", round(App.hifi-rate / 100) / 10) : @tr("{} kHz, 32-bit float", round(App.hifi-rate / 100) / 10)) : @tr("32-bit float")) : @tr("Standard");
+                    tappable: false;
+                }
+            }
+            Section { text: @tr("Audio"); }
+            Group {
+                caption: @tr("Equalizer");
+                SettingRow {
+                    icon: "eq";
+                    title: @tr("Equalizer");
+                    value: !App.eq-available ? @tr("Not on this phone") : App.eq-on ? @tr("On") : @tr("Off");
+                    tappable: App.eq-available;
+                    tapped => { App.eq-open = true; }
+                }
+                info3 := SettingRow {
+                    icon: "eq";
+                    title: @tr("Headphone correction");
+                    info: @tr("An equalizer setting made for your headphones' model, from AutoEq.");
+                    value: App.headphone-name != "" ? App.headphone-name : @tr("Off");
+                    one-line: true;
+                    tapped => {
+                        App.headphones-open = true;
+                        App.open-headphones();
+                    }
+                }
+                if info3.info-open: InfoText {
+                    text: @tr("An equalizer setting made for your headphones' model, from AutoEq.");
+                }
+            }
+            Group {
+                caption: @tr("Surround and reverb");
+                surr := SettingRow {
+                    icon: "wave";
+                    title: @tr("Headphone surround");
+                    info: @tr("For headphones. The music is spread over five speakers that aren't there, each reaching your ears as a measured head hears it (MIT's KEMAR measurements), so it sounds around you and in front of you.");
+                    tapped => { App.set-surround(!App.surround); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.surround;
+                        toggled => { App.set-surround(!App.surround); }
+                    }
+                }
+                if surr.info-open: InfoText {
+                    text: surr.info;
+                }
+                six := SettingRow {
+                    icon: "wave";
+                    title: @tr("5.1 speakers");
+                    info: @tr("With a 5.1 output connected (HDMI or USB), stereo is spread over its six speakers, from the next song on. On anything else the music plays in stereo as always.");
+                    tapped => { App.set-multi(!App.multi); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.multi;
+                        toggled => { App.set-multi(!App.multi); }
+                    }
+                }
+                if six.info-open: InfoText {
+                    text: six.info;
+                }
+                SettingRow {
+                    icon: "wave";
+                    title: @tr("Reverb");
+                    value: App.space-kind == 0 ? @tr("Off") : App.space-kind == 1 ? "PlayStation · " + App.space-name : App.space-name;
+                    tapped => { App.space-open = true; }
+                }
+            }
+            Group {
+                caption: @tr("Stereo");
+                if App.hifi: SettingRow {
+                    icon: "wave";
+                    title: @tr("Mono");
+                    tapped => { App.set-mono(!App.mono); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.mono;
+                        toggled => { App.set-mono(!App.mono); }
+                    }
+                }
+                SettingRow {
+                    icon: "wave";
+                    title: @tr("Balance");
+                    value: App.balance == 0 ? @tr("Centre") : App.balance < 0 ? @tr("Left {}%", round(-App.balance * 100)) : @tr("Right {}%", round(App.balance * 100));
+                    tappable: false;
+                    Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Centre");
+                        primary: App.balance == 0;
+                        clicked => { App.set-balance(0); }
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: 56px;
+                    padding-right: Theme.s4;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s2;
+                    Text {
+                        text: @tr("L");
+                        color: Theme.ink2;
+                        font-size: 13px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Slider {
+                        notch: true;
+                        value: (App.balance + 1) / 2;
+                        moving(v) => { App.balance-moving(v * 2 - 1); }
+                        changed-to(v) => { App.set-balance(v * 2 - 1); }
+                    }
+                    Text {
+                        text: @tr("R");
+                        color: Theme.ink2;
+                        font-size: 13px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            Section { text: @tr("Appearance"); }
+            Group {
+                caption: @tr("Colors");
+                SettingRow {
+                    icon: "palette";
+                    title: @tr("Color themes");
+                    value: App.palette-on >= 0 ? App.palettes[App.palette-on] : @tr("Off");
+                    one-line: true;
+                    tapped => { App.palettes-open = true; }
+                }
+                SettingRow {
+                    icon: App.theme-mode == 2 ? "dark" : "light";
+                    title: @tr("Theme");
+                    tappable: false;
+                    dimmed: App.skin-on;
+                }
+                HorizontalLayout {
+                    opacity: App.skin-on ? 0.4 : 1;
+                    padding-left: 56px;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s2;
+                    alignment: start;
+                    for v[i] in [@tr("System"), @tr("Light"), @tr("Dark")]: Chip {
+                        text: v;
+                        on: App.theme-mode == i;
+                        clicked => { if !App.skin-on { App.set-theme(i); } }
+                    }
+                }
+                // (dimmed while inverted or colour-blind colours are on: they override it; and, as
+                // every setting here a Winamp skin overrides, while one is on)
+                if App.material-available: SettingRow {
+                    icon: "palette";
+                    title: @tr("Dynamic color");
+                    dimmed: App.colours != 0 || App.inverted || App.skin-on;
+                    tapped => { App.set-material(!App.material); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.material;
+                        enabled: !parent.dimmed;
+                        toggled => { App.set-material(!App.material); }
+                    }
+                }
+                SettingRow {
+                    icon: "contrast";
+                    title: @tr("Inverted colors");
+                    tapped => { App.set-inverted(!App.inverted); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.inverted;
+                        toggled => { App.set-inverted(!App.inverted); }
+                    }
+                }
+                SettingRow {
+                    icon: "palette";
+                    title: @tr("Color blindness");
+                    tappable: false;
+                }
+                Flickable {
+                    height: 48px;
+                    content-width: cbrow.preferred-width;
+                    content-height: self.height;
+                    interactive: cbrow.preferred-width > self.width;
+                    cbrow := HorizontalLayout {
+                        padding-left: 56px;
+                        padding-right: Theme.s4;
+                        padding-bottom: Theme.s2;
+                        spacing: Theme.s2;
+                        for v[i] in [@tr("Off"), @tr("Red-green"), @tr("Blue-yellow"), @tr("High contrast")]: Chip {
+                            text: v;
+                            on: App.colours == i;
+                            clicked => { App.set-colours(i); }
+                        }
+                    }
+                }
+            }
+            Group {
+                caption: @tr("Background");
+                // what's behind the pages
+                SettingRow {
+                    icon: "light";
+                    title: @tr("Background");
+                    tappable: false;
+                }
+                HorizontalLayout {
+                    padding-left: 56px;
+                    padding-right: Theme.s4;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s2;
+                    alignment: start;
+                    // (the picture: the app's own, or one of yours once chosen)
+                    Chip {
+                        text: @tr("Picture");
+                        on: App.behind != 1;
+                        clicked => { App.set-behind(App.has-own-picture ? 2 : 0); }
+                    }
+                    Chip {
+                        text: @tr("Gradient");
+                        on: App.behind == 1;
+                        clicked => { App.set-behind(1); }
+                    }
+                }
+                if App.behind != 1: HorizontalLayout {
+                    padding-left: 56px;
+                    padding-right: Theme.s4;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s2;
+                    alignment: start;
+                    Pill {
+                        text: @tr("Choose your own");
+                        clicked => { App.pick-picture(); }
+                    }
+                    if App.behind == 2: Pill {
+                        text: @tr("Back to the default");
+                        clicked => { App.default-picture(); }
+                    }
+                }
+                // a Winamp skin over it all: the app in its colours, the player its window
+                SettingRow {
+                    icon: "palette";
+                    title: @tr("Winamp skins");
+                    value: App.skin-name != "" ? App.skin-name : @tr("Off");
+                    tapped => { App.open-skins(); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.skin-on;
+                        toggled => { App.skin-toggle(!App.skin-on); }
+                    }
+                }
+                // how much of the background shows through the pages: solid at the left, see-through
+                // at the right (it changes as the slider moves)
+                // (it and Still dimmed with high contrast: the pages are solid then, no water to see)
+                SettingRow {
+                    icon: "light";
+                    title: @tr("Background opacity");
+                    tappable: false;
+                    dimmed: App.colours == 3;
+                }
+                HorizontalLayout {
+                    opacity: App.colours == 3 ? 0.4 : 1;
+                    padding-left: 56px;
+                    padding-right: Theme.s6;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s3;
+                    Text {
+                        text: @tr("Less");
+                        font-size: Theme.t-caption;
+                        color: Theme.ink2;
+                        vertical-alignment: center;
+                    }
+                    opacity := Slider {
+                        horizontal-stretch: 1;
+                        enabled: App.colours != 3;
+                        value: App.transparency;
+                        moving(v) => { Theme.glass-alpha = 0.9 - v * 0.7; }
+                        changed-to(v) => { App.set-transparency(v); }
+                    }
+                    Text {
+                        text: @tr("More");
+                        font-size: Theme.t-caption;
+                        color: Theme.ink2;
+                        vertical-alignment: center;
+                    }
+                }
+                // the picture moving with the phone's tilt
+                mot := SettingRow {
+                    icon: "wave";
+                    title: @tr("Motion");
+                    tappable: false;
+                }
+                HorizontalLayout {
+                    padding-left: 56px;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s2;
+                    alignment: start;
+                    for v[i] in [@tr("Off"), @tr("Parallax"), @tr("Depth")]: Chip {
+                        text: v;
+                        on: App.motion == i;
+                        clicked => { App.set-motion(i); }
+                    }
+                }
+                SettingRow {
+                    icon: "pause";
+                    title: @tr("Background animation");
+                    dimmed: App.colours == 3;
+                    tapped => { App.set-still(!App.still); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        enabled: !parent.dimmed;
+                        on: !App.still;
+                        toggled => { App.set-still(!App.still); }
+                    }
+                }
+            }
+            Group {
+                caption: @tr("Visualizer");
+                // MilkDrop over the background while music plays, or just the background
+                // (dimmed with high contrast: no visualizer behind the pages then)
+                SettingRow {
+                    icon: "wave";
+                    title: @tr("Visualizer");
+                    dimmed: App.colours == 3;
+                    tapped => { App.set-bg(App.bg-mode == 1 ? 0 : 1); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        enabled: !parent.dimmed;
+                        on: App.bg-mode == 1;
+                        toggled => { App.set-bg(App.bg-mode == 1 ? 0 : 1); }
+                    }
+                }
+                // MilkDrop made calm: sudden flashes smoothed (also for a Winamp skin's visualizer)
+                info4 := SettingRow {
+                    icon: "wave";
+                    title: @tr("Reduce flashing");
+                    info: @tr("Smooths sudden flashes and dims the visualizer. Not a guarantee of safety with photosensitive epilepsy.");
+                    dimmed: App.colours == 3 || (App.bg-mode != 1 && !App.skin-on);
+                    tapped => { App.set-milk-calm(!App.milk-calm); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        enabled: !parent.dimmed;
+                        on: App.milk-calm;
+                        toggled => { App.set-milk-calm(!App.milk-calm); }
+                    }
+                }
+                if info4.info-open: InfoText {
+                    text: @tr("Smooths sudden flashes and dims the visualizer. Not a guarantee of safety with photosensitive epilepsy.");
+                }
+                // MilkDrop's presets: the one on now (♥ keeps it, ⏭ the next one), all of them or only
+                // the favourites, and the favourites (tapped: shown now; ✕: no longer one)
+                if (App.bg-mode == 1 || App.skin-on) && App.colours != 3: VerticalLayout {
+                    SettingRow {
+                        icon: "library";
+                        title: @tr("Presets");
+                        value: @tr("Browse, search, favourites");
+                        tapped => { App.open-presets(); }
+                    }
+                    SettingRow {
+                        icon: "wave";
+                        title: @tr("Preset");
+                        value: App.milk-name != "" ? App.milk-name : @tr("Shows while music plays");
+                        one-line: true;
+                        tappable: false;
+                        IconButton {
+                            y: (parent.height - self.height) / 2;
+                            icon: App.milk-is-fav ? "heart-fill" : "heart";
+                            tint: App.milk-is-fav ? Theme.pink : Theme.ink;
+                            enabled: App.milk-name != "";
+                            clicked => { App.milk-fav(); }
+                        }
+                        IconButton {
+                            y: (parent.height - self.height) / 2;
+                            icon: "next";
+                            enabled: App.milk-name != "";
+                            clicked => { App.milk-next(); }
+                        }
+                    }
+                }
+            }
+            Group {
+                caption: @tr("App icon");
+                SettingRow {
+                    icon: "note";
+                    title: @tr("Icon");
+                    tappable: false;
+                }
+                HorizontalLayout {
+                    padding-left: 56px;
+                    padding-bottom: Theme.s2;
+                    spacing: Theme.s4;
+                    alignment: start;
+                    for pic[i] in [@image-url("../art/icon/nekozame-tunes-preview-512.png"), @image-url("../art/icon/eighth/nekozame-tunes-preview-512.png")]: Rectangle {
+                        width: 60px;
+                        height: 60px;
+                        border-radius: 16px;
+                        border-width: App.icon-pick == i ? 3px : 0px;
+                        border-color: Theme.accent;
+                        Rectangle {
+                            x: 5px;
+                            y: 5px;
+                            width: 50px;
+                            height: 50px;
+                            border-radius: 12px;
+                            background: #5a4f6e;
+                            clip: true;
+                            Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: pic;
+                            }
+                        }
+                        TouchArea {
+                            clicked => { App.set-icon(i); }
+                        }
+                    }
+                }
+                // (the app's own icon can only be one of those made into it; a picture of yours
+                // can be the icon of a shortcut to it on the home screen)
+                HorizontalLayout {
+                    padding-left: 56px;
+                    padding-right: Theme.s4;
+                    padding-top: Theme.s2;
+                    padding-bottom: Theme.s2;
+                    alignment: start;
+                    Pill {
+                        text: @tr("Shortcut with your own picture");
+                        clicked => { App.pick-icon(); }
+                    }
+                }
+            }
+            Section { text: @tr("Recommendations"); }
+            Group {
+                SettingRow {
+                    icon: "person";
+                    title: @tr("Artists you like");
+                    value: App.tastes.length == 0 ? @tr("Nothing picked yet") : @tr("{} picked", App.tastes.length);
+                    tapped => { App.open-tastes(); }
+                }
+                // an attempt at less mass-made AI music in searches: its own page
+                SettingRow {
+                    icon: "search";
+                    title: @tr("AI music filter");
+                    value: App.unknown-artists == 0 ? @tr("Off") : App.unknown-artists == 1 ? @tr("Shown last") : @tr("Hidden");
+                    tapped => { App.ai-open = true; }
+                }
+                SettingRow {
+                    icon: "close";
+                    title: @tr("Hidden artists");
+                    value: App.hidden-artists.length == 0 ? @tr("None") : App.hidden-artists.length;
+                    tapped => { App.hidden-open = true; }
+                }
+                SettingRow {
+                    icon: "forget";
+                    title: @tr("Reset recommendations");
+                    tapped => { App.forget-learned(); }
+                }
+            }
+            Section { text: @tr("Accounts"); }
+            Group {
+                SettingRow {
+                    icon: "folder";
+                    title: @tr("Sources");
+                    tapped => { App.open-setup(); }
+                }
+                SettingRow {
+                    icon: "person";
+                    title: "YouTube Music";
+                    value: App.yt-in ? (App.yt-name == "" ? @tr("Logged in") : @tr("Logged in as {}", App.yt-name)) : @tr("Not logged in");
+                    tappable: false;
+                    if App.yt-in: Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log out");
+                        clicked => { App.logout("youtube"); }
+                    }
+                    if !App.yt-in: Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log in");
+                        clicked => { App.login("youtube"); }
+                    }
+                }
+                // YouTube Music's own shelves for the account, on Home after the app's
+                if App.yt-in: SettingRow {
+                    icon: "home";
+                    title: @tr("YouTube Music's picks on Home");
+                    tapped => { App.set-yt-feed(!App.yt-feed); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.yt-feed;
+                        toggled => { App.set-yt-feed(!App.yt-feed); }
+                    }
+                }
+                // what's played told to the account: its history, and so its recommendations and Recap
+                if App.yt-in: SettingRow {
+                    icon: "history";
+                    title: @tr("Add plays to YouTube Music history");
+                    tapped => { App.set-yt-history(!App.yt-history); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.yt-history;
+                        toggled => { App.set-yt-history(!App.yt-history); }
+                    }
+                }
+                if !App.yt-in: HorizontalLayout {
+                    padding-left: 56px;
+                    alignment: start;
+                    Pill {
+                        text: @tr("Paste cookies");
+                        clicked => {
+                            App.paste-site = "youtube";
+                            App.paste-open = true;
+                        }
+                    }
+                }
+                SettingRow {
+                    icon: "person";
+                    title: "Bandcamp";
+                    value: App.bc-in ? (App.bc-name == "" ? @tr("Logged in") : @tr("Logged in as {}", App.bc-name)) : @tr("Not logged in");
+                    tappable: false;
+                    if App.bc-in: Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log out");
+                        clicked => { App.logout("bandcamp"); }
+                    }
+                    if !App.bc-in: Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log in");
+                        clicked => { App.login("bandcamp"); }
+                    }
+                }
+                if !App.bc-in: HorizontalLayout {
+                    padding-left: 56px;
+                    alignment: start;
+                    Pill {
+                        text: @tr("Paste cookies");
+                        clicked => {
+                            App.paste-site = "bandcamp";
+                            App.paste-open = true;
+                        }
+                    }
+                }
+            }
+            Group {
+                caption: @tr("Scrobbling");
+                SettingRow {
+                    icon: "src-listenbrainz";
+                    title: "ListenBrainz";
+                    value: App.lb-name != "" ? @tr("Logged in as {}", App.lb-name) : @tr("Not logged in");
+                    tappable: false;
+                    if App.lb-name != "": Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log out");
+                        clicked => { App.scrobble-logout("listenbrainz"); }
+                    }
+                    if App.lb-name == "": Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log in");
+                        clicked => { App.scrobble-form = "listenbrainz"; }
+                    }
+                }
+                SettingRow {
+                    icon: "history";
+                    title: "Libre.fm";
+                    value: App.libre-name != "" ? @tr("Logged in as {}", App.libre-name) : @tr("Not logged in");
+                    tappable: false;
+                    if App.libre-name != "": Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log out");
+                        clicked => { App.scrobble-logout("librefm"); }
+                    }
+                    if App.libre-name == "": Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log in");
+                        clicked => { App.scrobble-form = "librefm"; }
+                    }
+                }
+                SettingRow {
+                    icon: "src-lastfm";
+                    title: "Last.fm";
+                    value: App.last-name != "" ? @tr("Logged in as {}", App.last-name) : @tr("Not logged in");
+                    tappable: false;
+                    if App.last-name != "": Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log out");
+                        clicked => { App.scrobble-logout("lastfm"); }
+                    }
+                    if App.last-name == "": Pill {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Log in");
+                        clicked => { App.scrobble-form = "lastfm"; }
+                    }
+                }
+            }
+            Section { text: @tr("Data"); }
+            Group {
+                info5 := SettingRow {
+                    icon: "history";
+                    title: @tr("Listening stats");
+                    info: @tr("Top artists, songs and albums, counted on this phone");
+                    tapped => { App.open-stats(); }
+                }
+                if info5.info-open: InfoText {
+                    text: @tr("Top artists, songs and albums, counted on this phone");
+                }
+                SettingRow {
+                    icon: "folder";
+                    title: @tr("Storage");
+                    tapped => {
+                        App.storage-open = true;
+                        App.open-storage();
+                    }
+                }
+                SettingRow {
+                    icon: "upload";
+                    title: @tr("Backup");
+                    tapped => { App.export(); }
+                }
+                SettingRow {
+                    icon: "download";
+                    title: @tr("Restore");
+                    tapped => { App.import(); }
+                }
+            }
+            HorizontalLayout {
+                padding-left: Theme.s4;
+                height: 64px;
+                Text {
+                    vertical-alignment: center;
+                    text: "nekozame Tunes " + App.version;
+                    font-size: Theme.t-caption;
+                    color: Theme.ink2;
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- an album, playlist, podcast
+
+// the page's top over a detail: ← and the name
+component Back inherits HorizontalLayout {
+    in property <string> title;
+    height: 56px;
+    padding-left: Theme.s1;
+    padding-right: Theme.s2;
+    IconButton {
+        icon: "back";
+        clicked => { App.close-detail(); }
+    }
+    Text {
+        text: root.title;
+        font-family: Theme.black;
+        font-size: 17px;
+        color: Theme.ink1;
+        overflow: elide;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    @children
+}
+
+export component ListPage inherits Rectangle {
+    // the cover, the name and who, the buttons; then the songs
+    VerticalLayout {
+        Back {
+            title: "";
+            if App.list-deletable: IconButton {
+                icon: "delete";
+                clicked => { App.delete-playlist(); }
+            }
+        }
+        lflick := Flickable {
+            vertical-stretch: 1;
+            content-height: lcol.preferred-height;
+            content-width: self.width;
+            // (come back to: where it was left)
+            property <int> serial: App.detail-serial;
+            init => { self.viewport-y = -App.detail-restore; }
+            changed serial => { self.viewport-y = -App.detail-restore; }
+            changed viewport-y => { App.detail-scrolled(-self.viewport-y); }
+            lcol := VerticalLayout {
+            width: lflick.width;
+            HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-bottom: Theme.s3;
+                spacing: Theme.s4;
+                Photo {
+                    width: Room.wide ? 180px : 132px;
+                    height: self.width;
+                    pad: 5px;
+                    source: App.list-image;
+                    has-image: App.list-has-image;
+                }
+                VerticalLayout {
+                    alignment: end;
+                    spacing: Theme.s1;
+                    Text {
+                        text: App.list-title;
+                        font-family: Theme.black;
+                        font-size: 22px;
+                        color: Theme.ink1;
+                        wrap: word-wrap;
+                        overflow: elide;
+                        max-height: 92px;
+                    }
+                    // (the artist's name: tapped, their page)
+                    Rectangle {
+                        height: who.preferred-height;
+                        who := Caption {
+                            width: parent.width;
+                            text: App.list-sub;
+                            weight: 600;
+                            color: by.pressed ? Theme.accent : Theme.ink2;
+                        }
+                        by := TouchArea {
+                            clicked => { App.list-artist(); }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-bottom: Theme.s2;
+                spacing: Theme.s1;
+                alignment: start;
+                Pill {
+                    icon: "play";
+                    text: @tr("Play");
+                    primary: true;
+                    enabled: App.list-rows.length > 0;
+                    clicked => { App.play-list(); }
+                }
+                IconButton {
+                    icon: "shuffle";
+                    enabled: App.list-rows.length > 1;
+                    clicked => { App.shuffle-list(); }
+                }
+                if !App.list-deletable: IconButton {
+                    icon: "download";
+                    enabled: App.list-rows.length > 0;
+                    clicked => { App.download-list(); }
+                }
+                if App.list-savable: IconButton {
+                    icon: App.list-saved ? "heart-fill" : "heart";
+                    tint: App.list-saved ? Theme.accent : Theme.ink;
+                    clicked => { App.save-list(); }
+                }
+                if App.list-podcast: Pill {
+                    icon: App.list-subscribed ? "check" : "add";
+                    text: App.list-subscribed ? @tr("Subscribed") : @tr("Subscribe");
+                    clicked => { App.subscribe(); }
+                }
+            }
+            if App.list-busy: Empty {
+                icon: "wave";
+                text: @tr("Loading…");
+            }
+            if !App.list-busy && App.list-rows.length == 0: Empty {
+                icon: "note";
+                text: @tr("Nothing here yet");
+            }
+            for r[i] in App.list-rows: SongRow {
+                item: r;
+                init => { App.need-art(1, i); }
+                tapped => { App.pick-list-row(i); }
+                held => { App.list-menu(i); }
+            }
+            Rectangle { height: Room.bottom; }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- an artist
+
+export component ArtistPage inherits Rectangle {
+    property <bool> more-wiki;
+    flick := Flickable {
+        content-height: col.preferred-height;
+        content-width: self.width;
+        // (come back to: where it was left)
+        property <int> serial: App.detail-serial;
+        init => { self.viewport-y = -App.detail-restore; }
+        changed serial => { self.viewport-y = -App.detail-restore; }
+        changed viewport-y => { App.detail-scrolled(-self.viewport-y); }
+        col := VerticalLayout {
+            width: flick.width;
+            padding-bottom: Room.bottom;
+            spacing: Theme.s2;
+            Back {
+                title: "";
+                IconButton {
+                    icon: App.artist-followed ? "heart-fill" : "heart";
+                    tint: App.artist-followed ? Theme.accent : Theme.ink;
+                    clicked => { App.follow-artist(); }
+                }
+            }
+            // the photo, in its frame, the name over its foot; the ▲ caption under it
+            HorizontalLayout {
+                alignment: center;
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                Photo {
+                    width: min(flick.width - 2 * Theme.s4, 360px);
+                    height: self.width * 0.8;
+                    pad: 6px;
+                    source: App.artist-image;
+                    has-image: App.artist-has-image;
+                    Rectangle {
+                        x: 6px;
+                        y: parent.height * 0.5;
+                        width: parent.width - 12px;
+                        height: parent.height * 0.5 - 6px;
+                        background: @linear-gradient(180deg, #1a142b00 0%, #1a142bcc 100%);
+                    }
+                    Text {
+                        x: 18px;
+                        y: parent.height - self.height - 16px;
+                        width: parent.width - 36px;
+                        text: App.artist-name;
+                        font-family: Theme.black;
+                        font-size: 30px;
+                        color: #ffffff;
+                        wrap: word-wrap;
+                        overflow: elide;
+                    }
+                }
+            }
+            if App.artist-about != "": HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                Caption {
+                    text: App.artist-about;
+                    weight: 600;
+                    color: Theme.ink2;
+                }
+            }
+            HorizontalLayout {
+                padding-left: Theme.s4;
+                spacing: Theme.s2;
+                alignment: start;
+                Pill {
+                    icon: "play";
+                    text: @tr("Play");
+                    primary: true;
+                    enabled: App.artist-songs.length > 0;
+                    clicked => { App.artist-play(); }
+                }
+            }
+            if App.artist-wiki != "": Rectangle {
+                height: wiki.preferred-height + 2 * Theme.s3;
+                wiki := Text {
+                    x: Theme.s4;
+                    y: Theme.s3;
+                    width: parent.width - 2 * Theme.s4;
+                    text: App.artist-wiki;
+                    font-size: Theme.t-body;
+                    color: Theme.ink;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    max-height: root.more-wiki ? 2000px : 80px;
+                }
+                TouchArea {
+                    clicked => { root.more-wiki = !root.more-wiki; }
+                }
+            }
+            if App.artist-busy && App.artist-songs.length == 0: Empty {
+                icon: "wave";
+                text: @tr("Loading…");
+            }
+            if App.artist-songs.length > 0: SectionHeader {
+                padding-left: Theme.s4;
+                title: @tr("Top songs");
+            }
+            for r[i] in App.artist-songs: SongRow {
+                item: r;
+                init => { App.need-art(6, i); }
+                tapped => { App.pick-artist-song(i); }
+                held => { App.artist-song-menu(i); }
+            }
+            if App.artist-albums.length > 0: SectionHeader {
+                padding-left: Theme.s4;
+                title: @tr("Albums");
+            }
+            if App.artist-albums.length > 0: TileShelf {
+                items: App.artist-albums;
+                tapped(i) => { App.pick-artist-album(i); }
+            }
+            if App.artist-singles.length > 0: SectionHeader {
+                padding-left: Theme.s4;
+                title: @tr("Singles");
+            }
+            if App.artist-singles.length > 0: TileShelf {
+                items: App.artist-singles;
+                size: 112px;
+                tapped(i) => { App.pick-artist-single(i); }
+            }
+            if App.artist-similar.length > 0: SectionHeader {
+                padding-left: Theme.s4;
+                title: @tr("Similar artists");
+            }
+            if App.artist-similar.length > 0: TileShelf {
+                items: App.artist-similar;
+                round: true;
+                size: 104px;
+                tapped(i) => { App.pick-similar(i); }
+            }
+        }
+    }
+}

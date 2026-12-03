@@ -1,0 +1,739 @@
+// Everything the screens show and every callback they make, in one place: the Rust side
+// (src/app.rs) fills these and answers the callbacks; the screens only read and call.
+
+// a Winamp skin: one kept, or one of the museum's
+export struct SkinItem {
+    name: string,
+    image: image,
+    has-image: bool,
+    on: bool,
+}
+
+export struct Row {
+    title: string,
+    sub: string,
+    // a length, a count
+    right: string,
+    // a station's broadcaster
+    tag: string,
+    // 0 a song, 1 an album or playlist, 2 a station, 3 an artist
+    kind: int,
+    current: bool,
+    liked: bool,
+    // where a song comes from ("YouTube Music", "File"…)
+    src: string,
+    // YouTube labels it as made with AI; its sound's icon ("q-hires"…), or none
+    ai: bool,
+    q: string,
+    image: image,
+    has-image: bool,
+}
+
+// a tile on a shelf: a cover and its caption
+export struct Feature {
+    title: string,
+    sub: string,
+    // where a song comes from ("YouTube Music", "File"…)
+    src: string,
+    image: image,
+    has-image: bool,
+}
+
+// a shelf: songs in columns of four rows (kind 0), covers (kind 1), round faces (kind 2)
+export struct Shelf {
+    title: string,
+    kind: int,
+    // ▶ plays it all
+    playable: bool,
+    items: [Feature],
+}
+
+export struct ChipItem {
+    label: string,
+    code: int,
+}
+
+// an artist's face on "What do you like?"
+export struct Face {
+    name: string,
+    initial: string,
+    image: image,
+    has-image: bool,
+    picked: bool,
+}
+
+// a taste: a genre or an artist; found: worked out from what you play (not picked)
+export struct TasteItem {
+    name: string,
+    about: string,
+    artist: bool,
+    found: bool,
+}
+
+export struct Choice {
+    label: string,
+    ticked: bool,
+    ready: bool,
+}
+
+// a line of the long-press sheet
+export struct MenuItem {
+    icon: string,
+    label: string,
+    code: int,
+}
+
+// a line of the listening's page: a name, what's under it, a number
+export struct StatLine {
+    name: string,
+    sub: string,
+    value: string,
+}
+
+// one of MilkDrop's presets, in the presets' page
+export struct PresetItem {
+    name: string,
+    fav: bool,
+    now: bool,
+}
+
+export struct EqBand {
+    label: string,
+    // -1 to 1
+    level: float,
+}
+
+export global App {
+    // ---- the window
+    in-out property <length> inset-top;
+    in-out property <length> inset-bottom;
+    in-out property <length> inset-left;
+    in-out property <length> inset-right;
+    // 0 Home, 1 Search, 2 Library, 3 Radio, 4 Settings
+    in-out property <int> tab: 0;
+    callback set-tab(int);
+    // Android's Back
+    callback back;
+    in property <string> message;
+    // the theme: 0 the phone's, 1 light, 2 dark
+    in property <int> theme-mode;
+    callback set-theme(int);
+    // colours for colour-blind people (Theme.colours)
+    in property <int> colours;
+    callback set-colours(int);
+    // what's behind the pages: 0 the picture, 1 a gradient of the app's colours, 2 a picture of
+    // the user's own
+    in property <int> behind;
+    callback set-behind(int);
+    // the user's own picture (behind == 2), and Android's picker for another
+    in property <image> own-picture;
+    in property <bool> has-own-picture;
+    callback pick-picture;
+    // a home-screen shortcut to the app with a picture of the phone's as its icon
+    callback pick-icon;
+    callback default-picture;
+    // MilkDrop's presets: the one on now, whether it's a favourite, the favourites' names, only
+    // those shown
+    in property <string> milk-name;
+    in property <bool> milk-is-fav;
+    in property <[string]> milk-favs;
+    in property <bool> milk-only;
+    callback milk-fav;
+    // the presets' page: every preset (those found, 300 at most shown, of `preset-count`) or the
+    // favourites; one tapped is shown now, its heart keeps it
+    in-out property <bool> presets-open;
+    // the artists never shown (hidden from a song's menu): their page in Settings
+    in-out property <bool> hidden-open;
+    // YouTube Music's results by artists MusicBrainz doesn't know: 0 as they come, 1 lower, 2 hidden
+    in property <int> unknown-artists: 1;
+    callback set-unknown-artists(int);
+    // the attempt at less AI music (its page): what counts. set-unknown-artists takes which
+    // setting times 1000 plus its value (0 what's done … 8 music before 2023)
+    in-out property <bool> ai-open;
+    in property <bool> ai-youtube;
+    in property <bool> ai-mass;
+    in property <int> ai-mass-limit;
+    in property <bool> ai-tag;
+    in property <bool> ai-nothing;
+    in property <bool> ai-trust-mb;
+    in property <bool> ai-trust-pages;
+    in property <bool> ai-trust-before;
+    in property <[string]> hidden-artists;
+    callback unhide-artist(int);
+    // what's played told to the YouTube Music account
+    in property <bool> yt-history;
+    callback set-yt-history(bool);
+    // the listening's page: counted from the plays kept on the phone, for a time (0 the last 30
+    // days, 1 the last 12 months, 2 all)
+    in-out property <bool> stats-open;
+    // the year so far as a few pages gone through by tapping: how long you listened, your
+    // artists, songs and albums of the year
+    in-out property <bool> rewind-open;
+    in-out property <int> rewind-at;
+    callback open-rewind;
+    in property <string> rewind-year;
+    in property <string> rewind-time;
+    in property <string> rewind-counts;
+    in property <[StatLine]> rewind-artists;
+    in property <[StatLine]> rewind-songs;
+    in property <[StatLine]> rewind-albums;
+    callback open-stats;
+    in property <int> stats-period;
+    callback stats-period-set(int);
+    in property <bool> stats-empty;
+    in property <[StatLine]> stats-tiles;
+    in property <[StatLine]> stats-artists;
+    in property <[StatLine]> stats-songs;
+    in property <[StatLine]> stats-albums;
+    callback open-presets;
+    in property <[PresetItem]> preset-rows;
+    in property <int> preset-count;
+    in property <int> preset-tab;
+    in-out property <string> preset-query;
+    callback preset-search(string);
+    callback preset-tab-set(int);
+    callback preset-pick(int);
+    callback preset-heart(int);
+    callback milk-next;
+    callback milk-only-set(bool);
+    callback milk-show(int);
+    callback milk-unfav(int);
+    in property <bool> inverted;
+    callback set-inverted(bool);
+    // the phone's own colours (Android 12+)
+    in property <bool> material-available;
+    in property <bool> material;
+    callback set-material(bool);
+    in property <int> icon-pick;
+    callback set-icon(int);
+    // the background drawn under the window: 0 underwater, 1 MilkDrop behind the player
+    in property <int> bg-mode;
+    // MilkDrop really drawn behind the pages now (not with Still, the battery saver, or its
+    // presets not there yet)
+    in-out property <bool> milk-live;
+    in property <bool> still;
+    callback set-bg(int);
+    callback set-still(bool);
+    // the picture behind the app moving with the phone's tilt: 0 not, 1 parallax, 2 depth;
+    // and the tilt itself, -1 to 1 each way
+    in property <int> motion;
+    in property <float> tilt-x;
+    in property <float> tilt-y;
+    callback set-motion(int);
+    // MilkDrop's flashes smoothed away
+    in property <bool> milk-calm;
+    callback set-milk-calm(bool);
+    // the app's language: 0 the phone's, 1 English, 2 Spanish, 3 Catalan
+    in property <int> language;
+    // the phone's music folders: each with how many songs it has, whether it's in the
+    // library, how many songs that makes, and the page
+    in-out property <bool> folders-open;
+    in property <[string]> folders;
+    in property <[bool]> folders-on;
+    in property <string> folders-total;
+    callback folder-toggle(int);
+    // more languages than English to pick from
+    in property <bool> languages;
+    callback set-language(int);
+    // a list's line came into view: its picture, please (0 results, 1 an open list, 2 the
+    // queue, 3 the playlists, 5 the library, 6 an artist's songs)
+    callback need-art(int, int);
+
+    // ---- the first start and the sources
+    in property <bool> setup;
+    in property <[Choice]> choices;
+    callback choose(int);
+    callback setup-done;
+    callback open-setup;
+    callback export;
+    callback import;
+    in property <bool> form-open;
+    in property <string> form-title;
+    in property <bool> form-jellyfin;
+    in property <string> form-error;
+    callback add-server(string, string, string);
+    callback cancel-server;
+    in property <bool> logged-in;
+    in property <bool> yt-in;
+    in property <bool> bc-in;
+    in property <string> yt-name;
+    in property <string> bc-name;
+    callback login(string);
+    callback logout(string);
+    // ListenBrainz and Libre.fm: who's logged in, the form to log in ("listenbrainz", "librefm")
+    in property <string> lb-name;
+    in property <string> libre-name;
+    in property <string> last-name;
+    in-out property <string> scrobble-form;
+    in property <string> scrobble-error;
+    callback scrobble-login(string, string, string);
+    callback scrobble-logout(string);
+    in-out property <bool> paste-open;
+    in-out property <string> paste-site;
+    callback paste-done(string, string);
+    callback read-youtube;
+    in property <string> login-ask;
+    callback login-yes;
+    callback login-no;
+
+    // ---- what you like
+    in property <bool> tastes-open;
+    in property <[TasteItem]> taste-matches;
+    in property <[Face]> faces;
+    in property <bool> faces-busy;
+    callback face-tap(int);
+    in property <[TasteItem]> tastes;
+    callback taste-search(string);
+    callback taste-add(int);
+    callback taste-remove(int);
+    callback tastes-close;
+    callback open-tastes;
+    callback forget-learned;
+
+    // ---- Home
+    in property <[Shelf]> home;
+    in property <bool> for-you-busy;
+    // why Home is empty (no connection), and trying again
+    in property <string> home-status;
+    callback retry-home;
+    callback pick-home(int, int);
+    callback home-menu(int, int);
+    callback home-play(int);
+    callback home-all(int);
+
+    // ---- Search
+    in-out property <string> query;
+    in property <int> kind;
+    in property <[ChipItem]> chips;
+    in property <[Row]> results;
+    in property <bool> busy;
+    in property <string> status;
+    in property <[string]> recent;
+    in property <[Feature]> played;
+    callback search(string);
+    // as it's typed (looked for once the typing stops a moment)
+    callback search-typed(string);
+    callback set-kind(int);
+    callback pick-result(int);
+    callback result-menu(int);
+    callback recent-search(string);
+    callback pick-played(int);
+    callback played-menu(int);
+
+    // ---- Library
+    in property <int> lib-filter;
+    in property <int> lib-sort;
+    in property <[Row]> lib-rows;
+    in property <string> lib-empty;
+    in property <[Row]> playlists;
+    callback set-lib-filter(int);
+    callback set-lib-sort(int);
+    callback lib-search(string);
+    callback lib-shuffle;
+    callback pick-lib(int);
+    callback lib-menu(int);
+    callback open-playlist(int);
+    callback new-playlist(string);
+
+    // ---- Radio
+    in property <[Row]> stations;
+    in property <bool> radio-busy;
+    callback pick-station(int);
+    callback search-radio(string);
+    callback station-menu(int);
+    // a station kept among yours, or let go
+    callback station-keep(int);
+    // the radio and podcast sources switched on (neither: no Radio tab)
+    in property <bool> radio-on: true;
+    in property <bool> podcast-on: true;
+    // 0 stations, 1 podcasts
+    in property <int> radio-kind;
+    callback set-radio-kind(int);
+    in property <[Row]> pods;
+    in property <string> pods-status;
+    // what the podcasts listed are, when nothing was searched for
+    in property <string> pods-note;
+    callback pick-pod(int);
+    callback pod-menu(int);
+    // adding a station by its address, or a podcast by its feed
+    in-out property <bool> add-open;
+    in property <string> add-error;
+    callback add-station(string, string);
+    callback add-podcast(string);
+
+    // ---- an open album, playlist, podcast or shelf (1), or an artist (2), over the tab
+    in property <int> detail;
+    callback close-detail;
+    // the open page's place: told when it's scrolled; where to put it (`detail-restore` down)
+    // each time `detail-serial` changes
+    callback detail-scrolled(length);
+    in property <length> detail-restore;
+    in-out property <int> detail-serial;
+    in property <string> list-title;
+    in property <string> list-sub;
+    in property <image> list-image;
+    in property <bool> list-has-image;
+    in property <[Row]> list-rows;
+    in property <bool> list-podcast;
+    in property <bool> list-subscribed;
+    in property <bool> list-deletable;
+    in property <bool> list-busy;
+    callback play-list;
+    callback shuffle-list;
+    callback pick-list-row(int);
+    callback list-menu(int);
+    callback subscribe;
+    // an album or playlist that can be saved (not one of yours), and whether it is; the artist
+    // shown followed
+    in property <bool> list-savable;
+    in-out property <bool> list-saved;
+    callback save-list;
+    in-out property <bool> artist-followed;
+    callback follow-artist;
+    callback download-list;
+    callback delete-playlist;
+    in property <string> artist-name;
+    in property <string> artist-about;
+    in property <string> artist-wiki;
+    in property <image> artist-image;
+    in property <bool> artist-has-image;
+    in property <bool> artist-busy;
+    in property <[Row]> artist-songs;
+    in property <[Feature]> artist-albums;
+    in property <[Feature]> artist-singles;
+    in property <[Feature]> artist-similar;
+    callback artist-play;
+    callback pick-artist-song(int);
+    callback artist-song-menu(int);
+    callback pick-artist-album(int);
+    callback pick-artist-single(int);
+    callback pick-similar(int);
+
+    // ---- Winamp's classic skins (skin.rs): the player as Winamp's window when one is on, the
+    // window as drawn now, the song's name when the skin's letters can't write it, the skin's
+    // colours for its letters and for the playlist; a finger on the window (0 down, 1 moved,
+    // 2 up, 3 gone; in the window's own 275 by 116 pixels)
+    in property <bool> skin-on;
+    in property <image> skin-frame;
+    in property <string> skin-title;
+    in property <color> skin-ink;
+    in property <color> skin-list-ink;
+    in property <color> skin-list-now;
+    in property <color> skin-list-ground;
+    in property <color> skin-list-picked;
+    callback skin-touch(int, float, float);
+    // the screen on its side: the main window as Winamp's thin bar (its "windowshade"), 275 by
+    // 14, drawn into `skin-frame` then; a finger on it
+    in-out property <bool> skin-side;
+    callback skin-shade-touch(int, float, float);
+    // the skin's playlist window, in pieces: whether it has one, its top (275 by 20, with its
+    // name), its bottom (275 by 38), a piece of its left side (12 by 29) and of its right (20
+    // by 29); and its top without the name, over every page
+    in property <bool> skin-framed;
+    in property <image> skin-top;
+    in property <image> skin-bottom;
+    in property <image> skin-left;
+    in property <image> skin-right;
+    in property <image> skin-bar;
+    // under the main window: the queue (its lines drawn in the skin's own letters, where they
+    // can write them: an empty picture where they can't), or MilkDrop
+    // the skin's equalizer window (when it has one): shown under the main window, as drawn now
+    in property <bool> skin-has-eq;
+    in-out property <bool> skin-eq;
+    in property <image> skin-eq-frame;
+    callback skin-eq-touch(int, float, float);
+    in-out property <bool> skin-vis;
+    // (which of them: 0 the queue, 1 the visualizer, 2 the cover, 3 the lyrics)
+    in-out property <int> skin-tab;
+    // the lyrics laid over the cover or the visualizer
+    in-out property <bool> skin-lyrics;
+    // where the visualizer's window lets it through, on the screen (the skin player says)
+    in-out property <length> vis-x;
+    in-out property <length> vis-y;
+    in-out property <length> vis-w;
+    in-out property <length> vis-h;
+    // a skin on or off, without the skins' page
+    callback skin-toggle(bool);
+    // words in the skin's own letters, 26 to a line at most (an empty picture when they can't
+    // write them); the song on's colour when asked
+    pure callback skin-write(string, bool) -> image;
+    // (a number that changes with the skin, so what was written is written again)
+    in property <int> skin-serial;
+    // the song on, into a playlist
+    callback playing-to-playlist;
+    // the visualizer's own window round it: whether the skin has one, its top (275 by 20), its
+    // bottom, a piece of each side (29 tall), and how wide the sides and how tall the bottom are
+    in property <bool> skin-vis-framed;
+    in property <image> skin-vis-top;
+    in property <image> skin-vis-bottom;
+    in property <image> skin-vis-left;
+    in property <image> skin-vis-right;
+    in property <int> skin-vis-lw;
+    in property <int> skin-vis-rw;
+    in property <int> skin-vis-bh;
+    callback skin-vis-wanted;
+    in property <[image]> skin-lines;
+    // the skins' page: those kept, the one on ("" the app's own player), the museum's
+    in-out property <bool> skins-open;
+    callback open-skins;
+    in property <[SkinItem]> skins;
+    in property <string> skin-name;
+    callback skin-pick(int);
+    callback skin-delete(int);
+    callback skin-file;
+    in property <[SkinItem]> museum;
+    in property <bool> museum-busy;
+    in property <bool> museum-more-there;
+    in-out property <string> museum-query;
+    callback museum-search(string);
+    callback museum-more;
+    callback museum-get(int);
+
+    // ---- what's playing
+    in property <bool> active;
+    in property <string> now-title;
+    in property <string> now-artist;
+    in property <string> now-src;
+    in property <string> now-origin;
+    // themes kept (four colours each): their names, the one on (-1: none), its colours, which
+    // of them is tuned and that one's hue, strength and lightness (0 to 1). palette(what, v):
+    // 0 keep the colours on now, 1 use v, 2 forget v, 3 tune colour v, 4 5 6 hue, strength, light
+    in-out property <bool> palettes-open;
+    in property <[string]> palettes;
+    in property <int> palette-on: -1;
+    in property <[color]> palette-colours;
+    in property <int> palette-slot;
+    in property <float> palette-hue;
+    in property <float> palette-sat;
+    in property <float> palette-light;
+    callback palette(int, float);
+    // the colour picked for the one tuned: hue, strength, brightness (0 to 1 each)
+    callback palette-pick(float, float, float);
+    // the theme on: its name (typed over: palette-rename)
+    in-out property <string> palette-name;
+    callback palette-rename(string);
+    // the song's artists apart, each with what's written after it, for tapping each
+    in property <[string]> now-artists;
+    in property <[string]> now-artist-seps;
+    callback go-artist-at(int);
+    in property <bool> now-ai;
+    in property <string> now-q;
+    // what the app keeps on the phone: each part's name and size, and the page
+    in-out property <bool> storage-open;
+    in property <string> storage-total;
+    in property <[string]> storage-names;
+    in property <[string]> storage-sizes;
+    in property <[bool]> storage-clearable;
+    callback open-storage;
+    callback clear-storage(int);
+    in property <string> now-album;
+    in property <string> now-year;
+    // its artist's genres (MusicBrainz's, the two most given), "" when not known
+    in property <string> now-genres;
+    in property <[string]> now-genre-list;
+    // the player's top line tapped: its album opened; a search that looks around by genre or
+    // year ("genre:shoegaze", "year:1991")
+    callback now-album-tap;
+    callback explore(string);
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <string> cover-credit;
+    in property <bool> playing;
+    in property <bool> loading;
+    in property <bool> live;
+    // a station says what it plays now (its title is the song's)
+    in property <bool> on-air;
+    in property <float> position;
+    in property <float> duration;
+    in property <string> pos-text;
+    in property <string> dur-text;
+    in property <string> left-text;
+    // the song's waveform, coarse (empty: not known yet)
+    in property <[float]> wave;
+    // 0 none, 1 liked, 2 disliked
+    in property <int> mark;
+    // 0 off, 1 all, 2 one
+    in property <int> repeat-mode;
+    in property <bool> shuffle;
+    in property <string> sleep-text;
+    in property <float> speed: 1;
+    callback play-pause;
+    callback next;
+    callback prev;
+    callback seek(float);
+    callback like;
+    callback dislike;
+    callback cycle-repeat;
+    callback toggle-shuffle;
+    callback player-menu;
+    callback go-artist;
+    // logged in: YouTube Music's own shelves on Home too
+    in property <bool> yt-feed;
+    callback set-yt-feed(bool);
+    // an album's page: its artist tapped; the player: the song on shared
+    callback list-artist;
+    callback share-now;
+    in-out property <bool> sheet-open;
+    in-out property <bool> lyrics-mode;
+    in-out property <bool> queue-open;
+    // the player sheet as it's dragged: how far it is from open (0) to closed (1)
+    in-out property <float> sheet-drag: -1;
+    out property <bool> player-shown: sheet-open;
+
+    // the queue
+    in property <[Row]> queue;
+    in property <int> queue-at;
+    callback pick-queue(int);
+    callback remove-queue(int);
+    callback queue-menu(int);
+    callback clear-queue;
+    callback save-queue(string);
+
+    // the lyrics
+    in property <[string]> lyrics;
+    in property <int> lyric-at: -1;
+    // the song taken to where this line is sung (lines with their times only)
+    callback lyric-seek(int);
+    // the lyrics set right by hand: a little later or sooner (0: as they say; said in
+    // `lyric-later`, "" for as they say), other lyrics chosen (-1: the best match again)
+    in property <string> lyric-later;
+    callback lyric-nudge(float);
+    callback lyric-others;
+    in property <[string]> lyric-choices;
+    // what the search for more of them says, under them ("": nothing)
+    in property <string> lyric-looking;
+    in-out property <bool> lyric-choices-open;
+    callback lyric-choose(int);
+    in property <string> lyric-now;
+    in property <string> lyrics-status;
+
+    // ---- the long-press sheet
+    in-out property <bool> menu-open;
+    in property <string> menu-title;
+    in property <string> menu-sub;
+    in property <image> menu-image;
+    in property <bool> menu-has-image;
+    in property <[MenuItem]> menu-items;
+    callback menu-pick(int);
+
+    // ---- choosers: a playlist to add to, the sleep timer, the speed
+    in-out property <bool> pick-open;
+    in property <[string]> pick-playlists;
+    callback pick-to(int);
+    callback pick-new(string);
+    in-out property <bool> sleep-open;
+    callback set-sleep(int);
+    in-out property <bool> speed-open;
+    callback set-speed(float);
+    // the song on stretched this many times over (0: not), its pitch kept
+    in property <float> stretch;
+    callback set-stretch(float);
+
+    // ---- sound
+    in-out property <bool> eq-open;
+    in property <bool> eq-available;
+    in property <bool> eq-on;
+    in property <[EqBand]> eq-bands;
+    in property <[string]> eq-presets;
+    in property <int> eq-preset: -1;
+    in property <bool> has-bass;
+    in property <bool> has-virt;
+    in property <float> bass;
+    in property <float> virt;
+    in property <bool> levelling;
+    // seconds; 0 gapless
+    in property <int> crossfade;
+    // how see-through the glass is, 0 to 1
+    in property <float> transparency;
+    callback set-transparency(float);
+    callback set-eq-on(bool);
+    callback set-eq-band(int, float);
+    callback set-eq-preset(int);
+    callback set-bass(float);
+    // Android's accessibility settings, for its mono sound
+    callback open-mono;
+    // the equalizer's preamp, -1 to 1
+    in property <float> eq-preamp;
+    callback set-eq-preamp(float);
+    callback set-virt(float);
+    callback set-levelling(bool);
+    // the app's own sound engine (it plays what it can read itself), and its mono
+    in property <bool> hifi;
+    // who plays the song on: the engine (and at which sample rate), or Android's player
+    in property <bool> hifi-active;
+    // the headphone's correction (AutoEq's profiles): the one on, and the page to pick one
+    in property <string> headphone-name;
+    // those kept (picked before), and which of them is on (-1: none)
+    in property <[string]> headphone-saved;
+    in property <[string]> headphone-saved-about;
+    in property <int> headphone-on: -1;
+    callback headphone-use(int);
+    callback headphone-forget(int);
+    in property <[string]> headphone-results;
+    in property <string> headphone-status;
+    in-out property <bool> headphones-open;
+    callback open-headphones;
+    callback headphone-search(string);
+    callback headphone-pick(int);
+    in property <int> hifi-rate;
+    in property <bool> hifi-six;
+    callback set-hifi(bool);
+    in property <bool> mono;
+    callback set-mono(bool);
+    // the reverb: none, the PlayStation's or places (0, 1, 2); its preset; how much, the
+    // room's size, its decay and how far the music is (each 0 to 1)
+    in property <int> space-kind;
+    in property <int> space-preset;
+    in property <[string]> space-presets;
+    in property <string> space-name;
+    in property <float> space-amount;
+    in property <float> space-size;
+    in property <float> space-decay;
+    in property <float> space-distance;
+    in property <float> space-feedback;
+    in property <float> space-damping;
+    in property <float> space-width;
+    in property <float> space-comb;
+    in property <float> space-pre;
+    in property <float> space-post;
+    in property <int> space-rate;
+    in property <bool> space-smooth;
+    in property <int> space-input;
+    in-out property <bool> space-open;
+    callback set-space(int, float);
+    // while Amount or Distance is dragged: heard, kept only when let go
+    callback space-moving(int, float);
+    // stereo spread over a 5.1 output when one is connected
+    in property <bool> multi;
+    callback set-multi(bool);
+    // a music file's details set right: what's in the fields when the page opens (and again
+    // when `tags-serial` moves), what MusicBrainz offers, and saving (into the file or not;
+    // the title, artist, album and year with U+001F between them)
+    in-out property <bool> tags-open;
+    in property <string> tags-file;
+    in property <string> tags-title;
+    in property <string> tags-artist;
+    in property <string> tags-album;
+    in property <string> tags-year;
+    in property <int> tags-serial;
+    in property <[string]> tags-found;
+    in property <[string]> tags-found-about;
+    in property <string> tags-status;
+    callback tags-find(string, string);
+    callback tags-pick(int);
+    callback tags-save(bool, string);
+    // surround on headphones
+    in property <bool> surround;
+    callback set-surround(bool);
+    // left against right, -1 to 1
+    in property <float> balance;
+    callback set-balance(float);
+    // while its slider is dragged: heard and shown, kept only when let go
+    callback balance-moving(float);
+    in property <[string]> headphone-by-results;
+    // a web page opened in the browser; Android's page for the links this app opens
+    callback open-link(string);
+    callback open-defaults;
+    callback set-crossfade(int);
+    in property <string> version;
+}

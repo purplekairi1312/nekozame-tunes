@@ -1,0 +1,979 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ca\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "HOME"
+msgstr "INICI"
+
+msgid "SEARCH"
+msgstr "CERCA"
+
+msgid "LIBRARY"
+msgstr "BIBLIOTECA"
+
+msgid "RADIO"
+msgstr "RÀDIO"
+
+msgid "SETTINGS"
+msgstr "AJUSTOS"
+
+msgid "Home"
+msgstr "Inici"
+
+msgid "Search"
+msgstr "Cerca"
+
+msgid "Library"
+msgstr "Biblioteca"
+
+msgid "Radio"
+msgstr "Ràdio"
+
+msgid "Settings"
+msgstr "Configuració"
+
+msgid "Getting your music ready…"
+msgstr "Preparant la teva música…"
+
+msgid "Try again"
+msgstr "Torna-ho a provar"
+
+msgid "Pick some artists you like."
+msgstr "Tria alguns artistes que t'agradin."
+
+msgid "Pick artists"
+msgstr "Tria artistes"
+
+msgid "More on the way…"
+msgstr "En vénen més…"
+
+msgid "Podcasts"
+msgstr "Pòdcasts"
+
+msgid "Artists"
+msgstr "Artistes"
+
+msgid "Songs, artists, albums"
+msgstr "Cançons, artistes, àlbums"
+
+msgid "Nothing found"
+msgstr "No s'ha trobat res"
+
+msgid "Searched lately"
+msgstr "Cerques recents"
+
+msgid "Played lately"
+msgstr "Escoltat recentment"
+
+msgid "Search for something to start."
+msgstr "Cerca alguna cosa per començar."
+
+msgid "New playlist"
+msgstr "Llista nova"
+
+msgid "All"
+msgstr "Tot"
+
+msgid "Liked"
+msgstr "M'agrada"
+
+msgid "Downloaded"
+msgstr "Baixades"
+
+msgid "On this phone"
+msgstr "Al mòbil"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "{n} song"
+msgid_plural "{n} songs"
+msgstr[0] "{n} cançó"
+msgstr[1] "{n} cançons"
+
+msgid "Recent"
+msgstr "Recents"
+
+msgid "Title"
+msgstr "Títol"
+
+msgid "Artist"
+msgstr "Artista"
+
+msgid "Find in the library"
+msgstr "Cerca a la biblioteca"
+
+msgid "Stations"
+msgstr "Emissores"
+
+msgid "Podcasts or a feed's address"
+msgstr "Pòdcasts o l'adreça d'un feed"
+
+msgid "Stations, genres, countries"
+msgstr "Emissores, gèneres, països"
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Sources"
+msgstr "Fonts"
+
+msgid "What you like"
+msgstr "El que t'agrada"
+
+msgid "Nothing picked yet"
+msgstr "Encara no has triat res"
+
+msgid "{} picked"
+msgstr "{} triats"
+
+msgid "Forget what it learned"
+msgstr "Oblida el que ha après"
+
+msgid "Sound"
+msgstr "So"
+
+msgid "Equalizer"
+msgstr "Equalitzador"
+
+msgid "Not on this phone"
+msgstr "No disponible en aquest mòbil"
+
+msgid "On"
+msgstr "Activat"
+
+msgid "Off"
+msgstr "Desactivat"
+
+msgid "Normalize volume"
+msgstr "Normalitza el volum"
+
+msgid "Crossfade"
+msgstr "Fos encadenat"
+
+msgid "None"
+msgstr "No"
+
+msgid "Appearance"
+msgstr "Aparença"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "Light"
+msgstr "Clar"
+
+msgid "Dark"
+msgstr "Fosc"
+
+msgid "Dynamic color"
+msgstr "Color dinàmic"
+
+msgid "Inverted colors"
+msgstr "Colors invertits"
+
+msgid "Color blindness"
+msgstr "Daltonisme"
+
+msgid "Red-green"
+msgstr "Vermell-verd"
+
+msgid "Blue-yellow"
+msgstr "Blau-groc"
+
+msgid "High contrast"
+msgstr "Alt contrast"
+
+msgid "Visualizer"
+msgstr "Visualitzador"
+
+msgid "Background opacity"
+msgstr "Opacitat del fons"
+
+msgid "Less"
+msgstr "Menys"
+
+msgid "More"
+msgstr "Més"
+
+msgid "Still"
+msgstr "Quiet"
+
+msgid "Japanese headings"
+msgstr "Títols en japonès"
+
+msgid "Icon"
+msgstr "Icona"
+
+msgid "Accounts"
+msgstr "Comptes"
+
+msgid "Logged in"
+msgstr "Sessió iniciada"
+
+msgid "Logged in as {}"
+msgstr "Sessió iniciada com a {0}"
+
+msgid "Not logged in"
+msgstr "No has iniciat la sessió"
+
+msgid "Log out"
+msgstr "Tanca la sessió"
+
+msgid "Log in"
+msgstr "Inicia la sessió"
+
+msgid "Paste cookies"
+msgstr "Enganxa les galetes"
+
+msgid "Your data"
+msgstr "Les teves dades"
+
+msgid "Export"
+msgstr "Exporta"
+
+msgid "Import"
+msgstr "Importa"
+
+msgid "Play"
+msgstr "Reprodueix"
+
+msgid "Subscribed"
+msgstr "Subscrit"
+
+msgid "Subscribe"
+msgstr "Subscriu-t'hi"
+
+msgid "Loading…"
+msgstr "Carregant…"
+
+msgid "Nothing here yet"
+msgstr "Encara no hi ha res"
+
+msgid "Songs"
+msgstr "Cançons"
+
+msgid "Albums"
+msgstr "Àlbums"
+
+msgid "Singles"
+msgstr "Senzills"
+
+msgid "Similar artists"
+msgstr "Artistes semblants"
+
+msgid "Queue"
+msgstr "Cua"
+
+msgid "Playlist name"
+msgstr "Nom de la llista"
+
+msgid "Save"
+msgstr "Desa"
+
+msgid "Nothing in the queue"
+msgstr "No hi ha res a la cua"
+
+msgid "Lyrics"
+msgstr "Lletra"
+
+msgid "Playing"
+msgstr "Ara sona"
+
+msgid "Nothing yet"
+msgstr "No sona res"
+
+msgid "Photo: "
+msgstr "Foto: "
+
+msgid "On air"
+msgstr "En directe"
+
+msgid "Add to playlist"
+msgstr "Afegeix a una llista"
+
+msgid "Make"
+msgstr "Crea"
+
+msgid "Sleep timer"
+msgstr "Temporitzador"
+
+msgid "{} minutes"
+msgstr "{} minuts"
+
+msgid "When this song ends"
+msgstr "En acabar aquesta cançó"
+
+msgid "Speed"
+msgstr "Velocitat"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Custom"
+msgstr "Personalitzat"
+
+msgid "Bass"
+msgstr "Greus"
+
+msgid "Space"
+msgstr "Espai"
+
+msgid "A cookies.txt of bandcamp.com from a browser you're logged in with."
+msgstr "Un fitxer cookies.txt de bandcamp.com, exportat d'un navegador on hagis iniciat la sessió."
+
+msgid "A cookies.txt of youtube.com from a browser you're logged in with."
+msgstr "Un fitxer cookies.txt de youtube.com, exportat d'un navegador on hagis iniciat la sessió."
+
+msgid "Cancel"
+msgstr "Cancel·la"
+
+msgid "Add"
+msgstr "Afegeix"
+
+msgid "Address"
+msgstr "Adreça"
+
+msgid "User (none with an API key)"
+msgstr "Usuari (no cal amb una clau d'API)"
+
+msgid "User"
+msgstr "Usuari"
+
+msgid "Password or API key"
+msgstr "Contrasenya o clau d'API"
+
+msgid "Password"
+msgstr "Contrasenya"
+
+msgid "Where's your music?"
+msgstr "On és la teva música?"
+
+msgid "Select what to add."
+msgstr "Selecciona què afegir."
+
+msgid "Done"
+msgstr "Fet"
+
+msgid "Log in to Bandcamp?"
+msgstr "Vols iniciar la sessió a Bandcamp?"
+
+msgid "Log in to YouTube Music?"
+msgstr "Vols iniciar la sessió a YouTube Music?"
+
+msgid "Your purchases and wishlist show up here."
+msgstr "Aquí hi apareixen les teves compres i la teva llista de desitjos."
+
+msgid "Your likes and playlists are saved to your YouTube Music account."
+msgstr "Els teus «M'agrada» i les teves llistes es desen al teu compte de YouTube Music."
+
+msgid "Not now"
+msgstr "Ara no"
+
+msgid "You can do it later in Settings → Bandcamp."
+msgstr "Ho pots fer més tard a Ajustos → Bandcamp."
+
+msgid "You can do it later in Settings → YouTube Music."
+msgstr "Ho pots fer més tard a Ajustos → YouTube Music."
+
+msgid "What do you like?"
+msgstr "Què t'agrada?"
+
+msgid "Tap the artists you like. More like them come up as you go."
+msgstr "Toca els artistes que t'agradin. N'aniran sortint més de semblants."
+
+msgid "Genres, artists"
+msgstr "Gèneres, artistes"
+
+msgid "Skip"
+msgstr "Omet"
+
+msgid "Add a podcast"
+msgstr "Afegeix un pòdcast"
+
+msgid "Add a station"
+msgstr "Afegeix una emissora"
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "The feed's address"
+msgstr "L'adreça del feed"
+
+msgid "The stream's address"
+msgstr "L'adreça de l'emissió"
+
+msgid "Background"
+msgstr "Fons"
+
+msgid "Picture"
+msgstr "Imatge"
+
+msgid "Gradient"
+msgstr "Degradat"
+
+msgid "Preset"
+msgstr "Preset"
+
+msgid "Shows while music plays"
+msgstr "Es veu mentre sona la música"
+
+msgid "All presets"
+msgstr "Tots els presets"
+
+msgid "Only favourites"
+msgstr "Només preferits"
+
+msgid "Winamp skins"
+msgstr "Skins de Winamp"
+
+msgid "The player as a Winamp window, drawn from a classic skin (.wsz)."
+msgstr "El reproductor com una finestra de Winamp, dibuixada amb un skin clàssic (.wsz)."
+
+msgid "The app's own player"
+msgstr "El reproductor de l'app"
+
+msgid "Open a skin file"
+msgstr "Obre un fitxer de skin"
+
+msgid "Winamp Skin Museum"
+msgstr "Winamp Skin Museum"
+
+msgid "Search skins"
+msgstr "Cerca skins"
+
+msgid "None found"
+msgstr "No n'hi ha"
+
+msgid "The skins are fetched from skins.webamp.org when you pick one. They belong to the people who made them."
+msgstr "Els skins es baixen de skins.webamp.org quan en tries un. Pertanyen a qui els va fer."
+
+msgid "Choose your own"
+msgstr "Tria la teva"
+
+msgid "Back to the default"
+msgstr "Torna a la predeterminada"
+
+msgid "The visualizer moves while music plays"
+msgstr "El visualitzador es mou mentre sona música"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Reduce flashing"
+msgstr "Redueix els flaixos"
+
+msgid "Smooths sudden flashes in the visualizer and dims it. It can't promise a picture that is safe with photosensitive epilepsy."
+msgstr "Suavitza els flaixos bruscos del visualitzador i l'enfosqueix. No pot garantir una imatge segura amb epilèpsia fotosensible."
+
+msgid "Preamp"
+msgstr "Preamplificador"
+
+msgid "Presets"
+msgstr "Presets"
+
+msgid "Search presets"
+msgstr "Cerca presets"
+
+msgid "Favourites"
+msgstr "Preferits"
+
+msgid "Play only favourites"
+msgstr "Reprodueix només els preferits"
+
+msgid "No favourites yet: tap a preset's heart to keep it."
+msgstr "Encara no hi ha preferits: toca el cor d'un preset per desar-lo."
+
+msgid "No presets found"
+msgstr "No s'han trobat presets"
+
+msgid "Search to see the rest"
+msgstr "Cerca per veure la resta"
+
+msgid "Browse, search and pick them; your favourites"
+msgstr "Explora'ls, cerca'ls i tria'ls; els teus preferits"
+
+msgid "Cover"
+msgstr "Caràtula"
+
+msgid "Like"
+msgstr "M'agrada"
+
+msgid "Playlist"
+msgstr "Llista"
+
+msgid "Colors"
+msgstr "Colors"
+
+msgid "Skin and icon"
+msgstr "Skin i icona"
+
+msgid "Smooths sudden flashes and dims the visualizer. Not a guarantee of safety with photosensitive epilepsy."
+msgstr "Suavitza els flaixos bruscos i enfosqueix el visualitzador. No garanteix seguretat amb epilèpsia fotosensible."
+
+msgid "Browse, search, favourites"
+msgstr "Explora, cerca, preferits"
+
+msgid "App icon"
+msgstr "Icona de l'app"
+
+msgid "Your listening"
+msgstr "El que escoltes"
+
+msgid "Top artists, songs and albums, counted on this phone"
+msgstr "Artistes, cançons i àlbums més escoltats, comptats en aquest telèfon"
+
+msgid "Add plays to YouTube Music history"
+msgstr "Afegeix el que sona a l'historial de YouTube Music"
+
+msgid "Last 30 days"
+msgstr "Últims 30 dies"
+
+msgid "Last 12 months"
+msgstr "Últims 12 mesos"
+
+msgid "All time"
+msgstr "Sempre"
+
+msgid "Nothing counted yet. Every song you play from now on is counted here, on this phone only."
+msgstr "Encara no hi ha res comptat. Cada cançó que escoltis a partir d'ara es compta aquí, només en aquest telèfon."
+
+msgid "Top artists"
+msgstr "Artistes més escoltats"
+
+msgid "Top songs"
+msgstr "Cançons més escoltades"
+
+msgid "Top albums"
+msgstr "Àlbums més escoltats"
+
+msgid "Shortcut with your own picture"
+msgstr "Drecera amb la teva pròpia imatge"
+
+msgid "{}× longer"
+msgstr "{}× més llarga"
+
+msgid "Hidden artists"
+msgstr "Artistes amagats"
+
+msgid "No hidden artists"
+msgstr "No hi ha artistes amagats"
+
+msgid "Artists you hid aren't shown in search, on Home or in radios. Hide one from a song's menu (hold the song): Never show this artist."
+msgstr "Els artistes que amagues no surten a la cerca, a Inici ni a les ràdios. Amaga'n un des del menú d'una cançó (mantén-la premuda): No mostris mai aquest artista."
+
+msgid "Artists MusicBrainz doesn't know"
+msgstr "Artistes que MusicBrainz no coneix"
+
+msgid "As they come"
+msgstr "Tal com arriben"
+
+msgid "Lower in search"
+msgstr "Més avall a la cerca"
+
+msgid "Hide in search"
+msgstr "Amaga a la cerca"
+
+msgid "Helps against mass-made AI music in YouTube Music's search. A small real band nobody has added to MusicBrainz yet is unknown too."
+msgstr "Ajuda contra la música feta en massa amb IA a la cerca de YouTube Music. Un grup petit i real que ningú ha afegit encara a MusicBrainz també és desconegut."
+
+msgid "Your {} in music"
+msgstr "El teu {} en música"
+
+msgid "Your artist of the year"
+msgstr "El teu artista de l'any"
+
+msgid "Your song of the year"
+msgstr "La teva cançó de l'any"
+
+msgid "Your album of the year"
+msgstr "El teu àlbum de l'any"
+
+msgid "That was your {}"
+msgstr "Aquest ha estat el teu {}"
+
+msgid "Counted on this phone only, from what you played here. Nothing of it was sent anywhere."
+msgstr "Comptat només en aquest telèfon, amb el que has escoltat aquí. No se n'ha enviat res enlloc."
+
+msgid "Rewind: your year so far"
+msgstr "Rewind: el teu any fins ara"
+
+msgid "Lower"
+msgstr "Més avall"
+
+msgid "Hide"
+msgstr "Amaga"
+
+msgid "In YouTube Music's search. Helps against mass-made AI music. A small real band nobody has added to MusicBrainz yet is unknown too."
+msgstr "A la cerca de YouTube Music. Ajuda contra la música feta en massa amb IA. Un grup petit i real que ningú ha afegit encara a MusicBrainz també és desconegut."
+
+msgid "Mono sound"
+msgstr "So mono"
+
+msgid "Android does it for every app: Accessibility, Mono audio"
+msgstr "Android ho fa per a totes les apps: Accessibilitat, Àudio mono"
+
+msgid "Sync"
+msgstr "Sincronització"
+
+msgid "Search lyrics"
+msgstr "Cerca la lletra"
+
+msgid "Best match"
+msgstr "Millor coincidència"
+
+msgid "Automatic"
+msgstr "Automàtica"
+
+msgid "Earlier"
+msgstr "Abans"
+
+msgid "Later"
+msgstr "Després"
+
+msgid "Reset"
+msgstr "Restableix"
+
+msgid "An hour long"
+msgstr "Una hora de durada"
+
+msgid "Paulstretch"
+msgstr "Paulstretch"
+
+msgid "800% slower"
+msgstr "800% més lent"
+
+msgid "Audacity's own"
+msgstr "El d'Audacity"
+
+msgid "Ambient wash"
+msgstr "Ambient"
+
+msgid "Drone"
+msgstr "Dron"
+
+msgid "Hi-fi engine"
+msgstr "Motor hi-fi"
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "The app decodes the music itself and keeps it in 32-bit float at the song's own sample rate, with its own equalizer and gapless playback. Stations and stretched songs still use Android's player."
+msgstr "L'app descodifica la música ella mateixa i la manté en coma flotant de 32 bits a la freqüència de mostreig de la cançó, amb el seu propi equalitzador i reproducció sense pauses. Les emissores i les cançons estirades continuen fent servir el reproductor d'Android."
+
+msgid "Open music links and files with this app"
+msgstr "Obre enllaços i fitxers de música amb aquesta app"
+
+msgid "YouTube Music, Bandcamp and SoundCloud links: turn them on in Android's \"Open by default\""
+msgstr "Enllaços de YouTube Music, Bandcamp i SoundCloud: activa'ls a «Obre de manera predeterminada» d'Android"
+
+msgid "Paulstretch (Paul's Extreme Sound Stretch) is a program by Nasca Octavian Paul that makes a sound many times longer without changing its pitch. It smears the sound into a slow, smooth wash, which is how many ambient \"800% slower\" versions of songs are made. This is his code from Audacity's Paulstretch effect."
+msgstr "Paulstretch (Paul's Extreme Sound Stretch) és un programa de Nasca Octavian Paul que allarga un so moltes vegades sense canviar-ne el to. Difumina el so en una textura lenta i suau; així es fan moltes versions ambient «800% més lentes» de cançons. Aquest és el seu codi de l'efecte Paulstretch d'Audacity."
+
+msgid "This song: the engine, {} kHz, 32-bit float"
+msgstr "Aquesta cançó: el motor, {} kHz, coma flotant de 32 bits"
+
+msgid "This song: the engine"
+msgstr "Aquesta cançó: el motor"
+
+msgid "This song: Android's player"
+msgstr "Aquesta cançó: el reproductor d'Android"
+
+msgid "Headphone correction"
+msgstr "Correcció d'auriculars"
+
+msgid "Output"
+msgstr "Sortida"
+
+msgid "{} kHz, 32-bit float"
+msgstr "{} kHz, coma flotant de 32 bits"
+
+msgid "32-bit float"
+msgstr "coma flotant de 32 bits"
+
+msgid "Android's player (a station or a stretched song)"
+msgstr "El reproductor d'Android (una emissora o una cançó estirada)"
+
+msgid "Your headphones' model"
+msgstr "El model dels teus auriculars"
+
+msgid "Turn off"
+msgstr "Desactiva"
+
+msgid "Profiles from AutoEq by Jaakko Pasanen, worked out from measurements of each model by oratory1990, crinacle, Rtings and others. They even out a headphone's sound toward the Harman target. Used as published, nothing added."
+msgstr "Perfils d'AutoEq, de Jaakko Pasanen, calculats a partir de mesures de cada model fetes per oratory1990, crinacle, Rtings i altres. Igualen el so d'uns auriculars cap a la corba Harman. Es fan servir tal com estan publicats, sense afegir-hi res."
+
+msgid "Balance"
+msgstr "Balanç"
+
+msgid "Centre"
+msgstr "Centre"
+
+msgid "Left {}%"
+msgstr "Esquerra {}%"
+
+msgid "Right {}%"
+msgstr "Dreta {}%"
+
+msgid "Headphones"
+msgstr "Auriculars"
+
+msgid "Measured by {}"
+msgstr "Mesurat per {}"
+
+msgid "An equalizer setting made for your headphones' model, from AutoEq."
+msgstr "Un ajust d'equalitzador fet per al model dels teus auriculars, d'AutoEq."
+
+msgid "Pick your headphones' model and the app evens out their sound with an equalizer setting made for that model. The settings come from AutoEq by Jaakko Pasanen, worked out from measurements by oratory1990, crinacle, Rtings and others, toward the Harman target. The ones you pick are kept here."
+msgstr "Tria el model dels teus auriculars i l'app n'iguala el so amb un ajust d'equalitzador fet per a aquell model. Els ajustos són d'AutoEq, de Jaakko Pasanen, calculats a partir de mesures d'oratory1990, crinacle, Rtings i altres, cap a la corba Harman. Els que triïs es desen aquí."
+
+msgid "Your user token, from listenbrainz.org/settings"
+msgstr "El teu testimoni d'usuari, de listenbrainz.org/settings"
+
+msgid "User token"
+msgstr "Testimoni d'usuari"
+
+msgid "Reverb"
+msgstr "Reverberació"
+
+msgid "Places"
+msgstr "Llocs"
+
+msgid "Amount"
+msgstr "Quantitat"
+
+msgid "Size"
+msgstr "Mida"
+
+msgid "Decay"
+msgstr "Caiguda"
+
+msgid "Distance"
+msgstr "Distància"
+
+msgid "PlayStation: the console's own reverb, its formula and presets as documented in the PSX specifications. Places: the I3DL2 environment presets games used, played by this app's own reverb. Distance moves the music away from you."
+msgstr "PlayStation: la reverberació de la mateixa consola, amb la seva fórmula i els seus presets tal com estan documentats a les especificacions de PSX. Llocs: els presets d'entorn I3DL2 que feien servir els jocs, reproduïts per la reverberació pròpia d'aquesta app. La distància allunya la música de tu."
+
+msgid "Headphone surround"
+msgstr "So envoltant en auriculars"
+
+msgid "For headphones. The music is spread over five speakers that aren't there, each reaching your ears as a measured head hears it (MIT's KEMAR measurements), so it sounds around you and in front of you."
+msgstr "Per a auriculars. La música es reparteix entre cinc altaveus que no existeixen, i cadascun arriba a les teves orelles com el sent un cap mesurat (les mesures KEMAR del MIT), de manera que sona al teu voltant i davant teu."
+
+msgid "5.1 speakers"
+msgstr "Altaveus 5.1"
+
+msgid "With a 5.1 output connected (HDMI or USB), stereo is spread over its six speakers, from the next song on. On anything else the music plays in stereo as always."
+msgstr "Amb una sortida 5.1 connectada (HDMI o USB), l'estèreo es reparteix entre els seus sis altaveus, a partir de la cançó següent. En qualsevol altra sortida la música sona en estèreo com sempre."
+
+msgid "{} kHz, 32-bit float, 5.1"
+msgstr "{} kHz, coma flotant de 32 bits, 5.1"
+
+msgid "Last.fm asks each app for an API key and secret: make yours at last.fm/api/account/create and paste both here."
+msgstr "Last.fm demana a cada app una clau d'API i un secret: crea els teus a last.fm/api/account/create i enganxa'ls aquí."
+
+msgid "API key"
+msgstr "Clau d'API"
+
+msgid "Shared secret"
+msgstr "Secret compartit"
+
+msgid "Edit details"
+msgstr "Edita els detalls"
+
+msgid "Album"
+msgstr "Àlbum"
+
+msgid "Year"
+msgstr "Any"
+
+msgid "Find on MusicBrainz"
+msgstr "Cerca a MusicBrainz"
+
+msgid "Keep in the app"
+msgstr "Desa a l'app"
+
+msgid "Write into the file"
+msgstr "Escriu al fitxer"
+
+msgid "\"Keep in the app\" leaves the file as it is: only this app shows the new details. \"Write into the file\" changes the file's own tags and cover, for every player; Android may ask you to allow it."
+msgstr "\"Desa a l'app\" deixa el fitxer tal com és: només aquesta app mostra els nous detalls. \"Escriu al fitxer\" canvia les etiquetes i la caràtula del mateix fitxer, per a qualsevol reproductor; Android et pot demanar permís."
+
+msgid "L"
+msgstr "E"
+
+msgid "R"
+msgstr "D"
+
+msgid "Standard"
+msgstr "Estàndard"
+
+msgid "Scrobbling"
+msgstr "Scrobbling"
+
+msgid "General"
+msgstr "General"
+
+msgid "Playback"
+msgstr "Reproducció"
+
+msgid "Recommendations"
+msgstr "Recomanacions"
+
+msgid "Surround and reverb"
+msgstr "Envoltant i reverberació"
+
+msgid "Stereo"
+msgstr "Estèreo"
+
+msgid "Artists you like"
+msgstr "Artistes que t'agraden"
+
+msgid "Unknown artists"
+msgstr "Artistes desconeguts"
+
+msgid "Reset recommendations"
+msgstr "Restableix les recomanacions"
+
+msgid "Open links with this app"
+msgstr "Obre enllaços amb aquesta app"
+
+msgid "Listening stats"
+msgstr "Estadístiques d'escolta"
+
+msgid "Player"
+msgstr "Reproductor"
+
+msgid "Audio"
+msgstr "Àudio"
+
+msgid "Data"
+msgstr "Dades"
+
+msgid "App language"
+msgstr "Idioma de l'app"
+
+msgid "Loudness normalization"
+msgstr "Normalització de volum"
+
+msgid "Backup"
+msgstr "Còpia de seguretat"
+
+msgid "Restore"
+msgstr "Restaura"
+
+msgid "Less AI music"
+msgstr "Menys música d'IA"
+
+msgid "Lower in searches"
+msgstr "Abaixa a les cerques"
+
+msgid "Hide in searches"
+msgstr "Amaga a les cerques"
+
+msgid "This is only an attempt. Nothing can tell for sure whether a song was made by AI, so some AI music will still show, and a real artist can be caught by mistake. It works on YouTube Music's search results. An artist you picked or follow is never touched. Release dates come from Deezer, the rest from MusicBrainz and YouTube."
+msgstr "Això és només un intent. Res no pot saber del cert si una cançó està feta amb IA, així que continuarà apareixent música d'IA, i un artista real hi pot caure per error. Actua sobre els resultats de cerca de YouTube Music. Un artista que hagis triat o que segueixis no es toca mai. Les dates de llançament són de Deezer; la resta, de MusicBrainz i YouTube."
+
+msgid "Counts as AI or mass-made"
+msgstr "Compta com a IA o fet en massa"
+
+msgid "YouTube labels the song \"Made with AI\""
+msgstr "YouTube etiqueta la cançó com a \"Fet amb IA\""
+
+msgid "The artist releases a great many albums and singles a year, with nothing before 2023"
+msgstr "L'artista publica moltíssims àlbums i senzills l'any, i res abans del 2023"
+
+msgid "Over {} a year"
+msgstr "Més de {} l'any"
+
+msgid "MusicBrainz users tagged the artist as AI-generated (a loose tag)"
+msgstr "Usuaris de MusicBrainz han etiquetat l'artista com a generat per IA (etiqueta poc fiable)"
+
+msgid "Nothing at all is known about the artist (strict: catches new real artists too)"
+msgstr "No se sap res de l'artista (estricte: també afecta artistes reals nous)"
+
+msgid "Counts as a real artist"
+msgstr "Compta com a artista real"
+
+msgid "Is on MusicBrainz"
+msgstr "És a MusicBrainz"
+
+msgid "Has a site of their own, Bandcamp, Discogs, Wikipedia or concert pages"
+msgstr "Té web pròpia, Bandcamp, Discogs, Viquipèdia o pàgines de concerts"
+
+msgid "Released music before 2023"
+msgstr "Va publicar música abans del 2023"
+
+msgid "Storage"
+msgstr "Emmagatzematge"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Clear"
+msgstr "Esborra"
+
+msgid "What the app keeps on this phone, besides the app itself. Music you stream and covers are not kept. What you clear here is fetched again when it's needed."
+msgstr "El que l'app desa en aquest telèfon, a més de la mateixa app. La música que escoltes en línia i les caràtules no es desen. El que esborris aquí es torna a baixar quan calgui."
+
+msgid "Feedback"
+msgstr "Realimentació"
+
+msgid "Damping"
+msgstr "Esmorteïment"
+
+msgid "Width"
+msgstr "Amplada"
+
+msgid "Mix"
+msgstr "Mescla"
+
+msgid "Rooms"
+msgstr "Sales"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Lo-fi"
+msgstr "Lo-fi"
+
+msgid "Sample rate"
+msgstr "Freqüència de mostreig"
+
+msgid "Full"
+msgstr "Completa"
+
+msgid "Anti-aliasing"
+msgstr "Antialiàsing"
+
+msgid "Low-pass before"
+msgstr "Passabaix abans"
+
+msgid "Low-pass after"
+msgstr "Passabaix després"
+
+msgid "Input"
+msgstr "Entrada"
+
+msgid "Left"
+msgstr "Esquerra"
+
+msgid "Right"
+msgstr "Dreta"
+
+msgid "Mid"
+msgstr "Centre"
+
+msgid "PlayStation: the console's own reverb, its formula and presets as documented in the PSX specifications, with the Size, Feedback, Damping and Width controls of GameVerb's PSX mode. Places: the I3DL2 environment presets games used, played by this app's own reverb. Lo-fi: a console's sample rate and low-pass filters before and after the room."
+msgstr "PlayStation: la reverberació de la mateixa consola, amb la seva fórmula i els seus presets tal com estan documentats a les especificacions de PSX, i els controls Mida, Realimentació, Esmorteïment i Amplada del mode PSX de GameVerb. Llocs: els presets d'entorn I3DL2 que feien servir els jocs, reproduïts per la reverberació pròpia d'aquesta app. Lo-fi: la freqüència de mostreig d'una consola i filtres passabaix abans i després de la sala."
+
+msgid "Top songs"
+msgstr "Cançons destacades"
+
+msgid "MusicBrainz users tagged the artist as AI-generated"
+msgstr "Usuaris de MusicBrainz han etiquetat l'artista com a generat per IA"

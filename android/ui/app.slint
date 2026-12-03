@@ -1,0 +1,354 @@
+// nekozame Tunes on Android: the window. The pages over the water (drawn under this
+// transparent window, src/water.rs), the spine down their right edge, the small player
+// floating over the tabs, the full player as a sheet over everything.
+
+import { Palette } from "std-widgets.slint";
+import { Theme, Ic } from "theme.slint";
+import { App, Row, Feature, Shelf, ChipItem, Face, TasteItem, Choice, MenuItem, EqBand, SkinItem, PresetItem, StatLine } from "state.slint";
+import { Sym, Spine } from "widgets.slint";
+import { MiniPlayer, PlayerSheet } from "player.slint";
+import { Room, HomePage, SearchPage, LibraryPage, RadioPage, SettingsPage, ListPage, ArtistPage } from "pages.slint";
+import { MenuSheet, PlaylistPicker, SleepSheet, SpeedSheet, LyricsSheet, EqPage, HeadphonesPage, ScrobbleForm, SpacePage, TagsPage, AiPage, StoragePage, FoldersPage, ThemesPage, SkinsPage, PresetsPage, StatsPage, RewindPage, HiddenPage, PasteDialog, ServerForm, SetupPage, LoginAsk, TastesPage, AddForm } from "sheets.slint";
+
+export { Theme, App, PresetItem, StatLine, Row, Feature, Shelf, ChipItem, Face, TasteItem, Choice, MenuItem, EqBand, SkinItem }
+
+// a page, turned to: it fades and slides a little from the side it's on
+component Page inherits Rectangle {
+    in property <int> index;
+    // a page over the tab, all the way in: the tab under it isn't drawn
+    in property <bool> under;
+    property <bool> shown: index == App.tab;
+    x: shown ? 0 : (index < App.tab ? -1 : 1) * 24px;
+    opacity: shown ? 1 : 0;
+    visible: self.opacity > 0.01 && !under;
+    animate x { duration: 220ms; easing: ease-out; }
+    animate opacity { duration: 180ms; easing: ease-out; }
+}
+
+// a tab: its symbol in a pill (pink when it's the one open) and its short name
+component Tab inherits Rectangle {
+    in property <string> icon;
+    in property <string> on-icon;
+    in property <string> name;
+    in property <int> index;
+    property <bool> on: App.tab == root.index;
+    tta := TouchArea {
+        clicked => { App.set-tab(root.index); }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 56px;
+                height: 30px;
+                border-radius: 15px;
+                background: root.on ? Theme.fill : tta.pressed ? Theme.press : transparent;
+                animate background { duration: 160ms; }
+                Sym {
+                    name: root.on ? root.on-icon : root.icon;
+                    tint: root.on ? Theme.on-pink : Theme.ink2;
+                }
+            }
+        }
+        Text {
+            text: root.name;
+            font-size: 12px;
+            font-weight: root.on ? 800 : 600;
+            color: root.on ? Theme.ink : Theme.ink2;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "nekozame Tunes";
+    // see-through: the water is drawn under the window
+    background: transparent;
+    default-font-size: 15px;
+    preferred-width: 400px;
+    preferred-height: 800px;
+    out property <bool> dark-now: App.theme-mode == 2 || (App.theme-mode == 0 && Palette.color-scheme == ColorScheme.dark);
+    changed dark-now => { Theme.dark = self.dark-now; }
+    // the background asks: is the player up (MilkDrop goes behind it)
+    out property <bool> playing-shown: App.sheet-open;
+
+    property <length> spine: 28px;
+    property <length> tabs-h: 64px;
+    property <bool> wide: root.width - App.inset-left - App.inset-right >= 720px;
+    changed wide => { Room.wide = self.wide; }
+    property <bool> keyboard: root.virtual-keyboard-size.height > 80px;
+    // the pages' bottom: above the tabs (or the keyboard)
+    // a wide screen on its side (a tablet): the tabs down the left, a rail, not along the bottom
+    property <bool> rail: root.wide && root.width > root.height;
+    property <length> rail-w: root.rail ? 88px : 0px;
+    property <length> page-bottom: root.height - App.inset-bottom - (root.keyboard ? root.virtual-keyboard-size.height - App.inset-bottom : root.rail ? 0px : root.tabs-h);
+    property <length> page-left: App.inset-left + root.rail-w;
+    property <bool> mini: App.active && !App.sheet-open && !root.keyboard;
+    property <bool> covered: App.setup || App.tastes-open || App.login-ask != "" || root.sheet-up;
+    // the player sheet all the way up: nothing under it is drawn
+    property <bool> sheet-up: App.sheet-open && sheet.y <= 0;
+    property <[string]> names: [@tr("HOME"), @tr("SEARCH"), @tr("LIBRARY"), @tr("RADIO"), @tr("SETTINGS")];
+    property <[{icon: string, on: string, name: string}]> tab-list: [
+        { icon: "home", on: "home-fill", name: @tr("Home") },
+        { icon: "search", on: "search", name: @tr("Search") },
+        { icon: "library", on: "library-fill", name: @tr("Library") },
+        { icon: "radio", on: "radio-fill", name: @tr("Radio") },
+        { icon: "settings", on: "settings-fill", name: @tr("Settings") }];
+    init => {
+        Theme.dark = self.dark-now;
+        Room.wide = self.wide;
+    }
+
+    // the picture behind everything, its pixels kept crisp; it gives way to MilkDrop while music
+    // plays, and to the gradient under it when that's picked (Settings, Background)
+    // (with Motion on: a little larger than the window, and moved by the phone's tilt)
+    property <float> drift: App.motion == 1 ? 0.03 : App.motion == 2 ? 0.06 : 0;
+    Image {
+        width: root.width * (1 + 2 * root.drift);
+        height: root.height * (1 + 2 * root.drift);
+        x: root.width * root.drift * (App.tilt-x - 1);
+        y: root.height * root.drift * (-App.tilt-y - 1);
+        animate x, y { duration: 140ms; }
+        source: @image-url("../art/mallwave.png");
+        image-fit: cover;
+        image-rendering: pixelated;
+        horizontal-alignment: right;
+        opacity: App.behind != 0 || App.milk-live || (App.skin-vis && App.sheet-open) ? 0 : 1;
+        animate opacity { duration: 900ms; easing: ease-in-out; }
+    }
+    // or a picture of the user's own
+    if App.has-own-picture: Image {
+        width: root.width * (1 + 2 * root.drift);
+        height: root.height * (1 + 2 * root.drift);
+        x: root.width * root.drift * (App.tilt-x - 1);
+        y: root.height * root.drift * (-App.tilt-y - 1);
+        animate x, y { duration: 140ms; }
+        source: App.own-picture;
+        image-fit: cover;
+        opacity: App.behind != 2 || App.milk-live || (App.skin-vis && App.sheet-open) ? 0 : 1;
+        animate opacity { duration: 900ms; easing: ease-in-out; }
+    }
+
+    // a light page (the light theme, a skin whose ground is light): the background made pale
+    // under it, so dark words read on it whatever the picture or the visualizer is
+    if (Theme.skinned ? !Theme.k-dark : Theme.dark == Theme.inverted) && !(App.skin-vis && root.sheet-up): Rectangle {
+        background: Theme.paper.with-alpha(0.78);
+    }
+
+    // a Winamp skin on: the background shows through its colours as through the app's own
+    // (its own ground solid behind everything only with high contrast)
+    if Theme.skinned && App.colours == 3 && !(App.skin-vis && root.sheet-up): Rectangle {
+        background: Theme.paper;
+    }
+
+    // MilkDrop behind the player: a veil, so the player reads on it
+    if App.milk-live && App.sheet-open && App.active && !Theme.skinned: Rectangle {
+        background: Theme.dark ? #120e2080 : #f6f1fc80;
+    }
+
+    // the pages: glass over the water, from under Android's top bar down to the tabs
+    pages := Rectangle {
+        // (Depth: the pages a few pixels the other way from the picture, so they stand off it)
+        x: root.page-left - (App.motion == 2 ? App.tilt-x * 5px : 0px);
+        y: App.motion == 2 ? App.tilt-y * 5px : 0px;
+        animate x, y { duration: 140ms; }
+        width: root.width - root.page-left - App.inset-right - root.spine;
+        height: root.page-bottom;
+        visible: !root.covered;
+        background: Theme.glass;
+        clip: true;
+        // with a Winamp skin on: its window's bar over the page
+        // (as large as on an upright phone, however wide the page: its ends at the page's, the
+        // piece between them laid again and again)
+        property <length> bar-px: min(self.width, 430px) / 275;
+        property <length> bar-h: App.skin-on && App.skin-framed ? self.bar-px * 20 : 0px;
+        if self.bar-h > 0: Rectangle {
+            y: App.inset-top;
+            width: parent.width;
+            height: parent.bar-h;
+            clip: true;
+            property <length> px: parent.bar-px;
+            for i in Math.ceil(self.width / (self.px * 25)): Image {
+                x: i * parent.px * 25;
+                width: parent.px * 25;
+                height: parent.height;
+                source: App.skin-bar;
+                source-clip-x: 500;
+                source-clip-width: 100;
+                image-fit: fill;
+            }
+            Image {
+                x: 0;
+                width: parent.px * 25;
+                height: parent.height;
+                source: App.skin-bar;
+                source-clip-x: 0;
+                source-clip-width: 100;
+                image-fit: fill;
+            }
+            Image {
+                x: parent.width - self.width;
+                width: parent.px * 25;
+                height: parent.height;
+                source: App.skin-bar;
+                source-clip-x: 1000;
+                source-clip-width: 100;
+                image-fit: fill;
+            }
+        }
+        Rectangle {
+            y: App.inset-top + parent.bar-h;
+            height: parent.height - App.inset-top - parent.bar-h;
+            Page { index: 0; under: detail.x <= 0; HomePage { } }
+            Page { index: 1; under: detail.x <= 0; SearchPage { } }
+            Page { index: 2; under: detail.x <= 0; LibraryPage { } }
+            Page { index: 3; under: detail.x <= 0; RadioPage { } }
+            Page { index: 4; under: detail.x <= 0; SettingsPage { } }
+            // an album, a playlist, an artist: over the tab, sliding in from the right
+            detail := Rectangle {
+                x: App.detail > 0 ? 0 : parent.width;
+                animate x { duration: 240ms; easing: ease-out; }
+                visible: self.x < parent.width;
+                background: Theme.paper.with-alpha(0.0);
+                if App.detail == 1: ListPage { }
+                if App.detail == 2: ArtistPage { }
+            }
+        }
+    }
+
+    // the spine, by the pages
+    if !root.covered: Spine {
+        x: root.width - App.inset-right - self.width;
+        y: 0;
+        width: root.spine;
+        height: root.page-bottom;
+        name: root.names[App.tab];
+        en: "©NEKOZAME · 0" + (App.tab + 1);
+    }
+
+    // the tabs: a symbol and a short name each, the one open in a pink pill; along the bottom,
+    // or down the left on a wide screen on its side
+    if !root.covered && !root.keyboard: Rectangle {
+        x: 0;
+        y: root.rail ? 0 : root.page-bottom;
+        width: root.rail ? root.page-left : root.width;
+        height: root.rail ? root.height : root.tabs-h + App.inset-bottom;
+        background: Theme.glass-strong;
+        if !root.rail: HorizontalLayout {
+            padding-left: App.inset-left;
+            padding-right: App.inset-right;
+            padding-bottom: App.inset-bottom;
+            for t[i] in root.tab-list: Tab {
+                horizontal-stretch: 1;
+                icon: t.icon;
+                on-icon: t.on;
+                name: t.name;
+                index: i;
+            }
+        }
+        if root.rail: VerticalLayout {
+            padding-left: App.inset-left;
+            padding-top: App.inset-top + Theme.s2;
+            padding-bottom: App.inset-bottom;
+            alignment: start;
+            for t[i] in root.tab-list: Tab {
+                height: min(72px, (root.height - App.inset-top - App.inset-bottom - Theme.s4) / 5);
+                icon: t.icon;
+                on-icon: t.on;
+                name: t.name;
+                index: i;
+            }
+        }
+    }
+
+    // the song on, small, over the bottom of the page
+    if root.mini && !App.setup && !App.tastes-open && App.login-ask == "": MiniPlayer {
+        x: root.page-left + Theme.s2;
+        width: min(root.width - root.page-left - App.inset-right - root.spine - 2 * Theme.s2, 720px);
+        y: root.page-bottom - self.height - Theme.s2;
+        open => {
+            App.sheet-open = true;
+        }
+        init => { Room.bottom = 80px; }
+    }
+    // (the pages keep room for it only while it's there)
+    changed mini => { Room.bottom = self.mini ? 80px : Theme.s4; }
+
+    // the full player
+    sheet := PlayerSheet {
+        width: root.width;
+        height: root.height;
+        y: App.sheet-open ? 0 : root.height + 20px;
+        animate y { duration: 280ms; easing: ease-out; }
+        visible: self.y < root.height;
+        wide: root.width > root.height && root.width >= 640px;
+        close => {
+            App.sheet-open = false;
+            App.queue-open = false;
+        }
+    }
+
+    // the first start's pages, over everything but the sheets
+    if App.setup: SetupPage { }
+    if App.login-ask != "" && !App.setup: LoginAsk { }
+    if App.tastes-open && !App.setup && App.login-ask == "": TastesPage { }
+
+    if App.skins-open: SkinsPage { }
+    if App.presets-open: PresetsPage { }
+    if App.stats-open: StatsPage { }
+    if App.hidden-open: HiddenPage { }
+    if App.rewind-open: RewindPage { }
+    if App.eq-open: EqPage { }
+    if App.headphones-open: HeadphonesPage { }
+    if App.space-open: SpacePage { }
+    if App.tags-open: TagsPage { }
+    if App.ai-open: AiPage { }
+    if App.storage-open: StoragePage { }
+    if App.folders-open: FoldersPage { }
+    if App.palettes-open: ThemesPage { }
+
+    MenuSheet {
+        bottom-inset: App.inset-bottom;
+    }
+    PlaylistPicker {
+        bottom-inset: App.inset-bottom;
+    }
+    SleepSheet {
+        bottom-inset: App.inset-bottom;
+    }
+    SpeedSheet {
+        bottom-inset: App.inset-bottom;
+    }
+    LyricsSheet {
+        bottom-inset: App.inset-bottom;
+    }
+    if App.paste-open: PasteDialog { }
+    if App.form-open: ServerForm { }
+    if App.scrobble-form != "": ScrobbleForm { }
+    if App.add-open: AddForm { }
+
+    // a word from the app: a small card over the bottom
+    if App.message != "": Rectangle {
+        x: max(Theme.s4, (root.width - self.width) / 2);
+        width: min(root.width - 2 * Theme.s4, 480px);
+        y: root.page-bottom - self.height - (root.mini ? 88px : Theme.s4);
+        height: msg.preferred-height + 2 * Theme.s3;
+        border-radius: Theme.r-md;
+        background: Theme.dark ? #f4ecff : #3d3450;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #1a142b55;
+        msg := Text {
+            x: Theme.s4;
+            width: parent.width - 2 * Theme.s4;
+            text: App.message;
+            color: Theme.dark ? #3d3450 : #fff6fb;
+            font-size: Theme.t-body;
+            font-weight: 600;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+    }
+}

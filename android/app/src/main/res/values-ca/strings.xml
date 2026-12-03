@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel">Ara sona</string>
+    <string name="play">Reprodueix</string>
+    <string name="pause">Posa en pausa</string>
+    <string name="next">Següent</string>
+    <string name="previous">Anterior</string>
+    <string name="widget">La cançó que sona, amb reprodueix i següent</string>
+</resources>

@@ -1,0 +1,31 @@
+Un reproductor que aplega la teva música en un sol lloc, amb pàgines de vidre sobre una imatge feta a mà d'un carrer de nit, o sobre una imatge teva. És la versió per al mòbil de nekozame-tunes per al terminal, i hi comparteix les llistes i la configuració en exportar i importar.
+
+D'on surt la música (tu tries):
+- YouTube Music, amb el teu compte o sense (amb el compte: els teus «M'agrada» i les teves llistes i, si ho actives, el que escoltes al seu historial)
+- Fitxers de música del mòbil
+- El teu propi servidor Subsonic o Jellyfin
+- Bandcamp i SoundCloud, i les teves compres de Bandcamp
+- Ràdio per internet i pòdcasts
+
+Què fa:
+- Inici: cançons per a tu i novetats, a partir dels artistes que tries i del que escoltes, amb dades de MusicBrainz i ListenBrainz, mai del feed de YouTube
+- Pàgines d'artistes i d'àlbums, una biblioteca amb filtres, i més opcions si mantens premut
+- Un reproductor complet amb la forma d'ona de la cançó per avançar, llisca per canviar de cançó, la lletra i la cua a dins
+- Temporitzador, velocitat, volum igualat entre cançons, fos encadenat o sense pauses exacte
+- El seu propi motor de so: coma flotant de 32 bits a la freqüència de la cançó, equalitzador de 10 bandes, mono i balanç
+- Correcció d'auriculars amb els ajustos d'AutoEq per al teu model, so envoltant en auriculars i reverberacions: la de la PlayStation, o llocs com una cova o un corredor de pedra
+- ListenBrainz, Libre.fm i Last.fm
+- Els detalls i la caràtula dels teus fitxers de música corregits des de MusicBrainz, només a l'app o escrits al fitxer
+- Estira: una cançó allargada moltes vegades sense canviar-ne el to (Paulstretch)
+- MilkDrop com a visualitzador darrere de les pàgines o al reproductor, amb presets que pots explorar, cercar i desar, i una opció que redueix els flaixos
+- Skins clàssics de Winamp (.wsz): el reproductor es converteix en les finestres de Winamp i tota l'app pren els colors del skin; es poden baixar del Winamp Skin Museum
+- El que escoltes: artistes, cançons i àlbums més escoltats, comptats només al telèfon
+- Un widget per a la pantalla d'inici, i els controls habituals a la pantalla de bloqueig i a les notificacions
+- Lletres sincronitzades (lrclib.net), portades i noms correctes (MusicBrainz)
+- Baixa cançons amb les etiquetes i les portades, i les teves compres de Bandcamp tal com les vas comprar
+- Tema clar i fosc, colors de la portada o del telèfon, colors invertits i paletes per al daltonisme; mòbils i tauletes
+- En anglès, castellà i català
+
+Sense anuncis ni seguiment. Les contrasenyes es desen al magatzem de claus d'Android.
+
+Nota: YouTube Music i SoundCloud són serveis que no són programari lliure, i la icona i la imatge de fons són CC BY-NC-SA 4.0. El codi és GPL-3.0 o posterior.

@@ -1,0 +1,31 @@
+Un reproductor que reúne tu música en un solo sitio, con páginas de cristal sobre una imagen hecha a mano de una calle de noche, o sobre una imagen tuya. Es la versión para el móvil de nekozame-tunes para la terminal, y comparte con ella las listas y los ajustes al exportar e importar.
+
+De dónde sale la música (tú eliges):
+- YouTube Music, con o sin tu cuenta (con ella: tus «Me gusta» y tus listas y, si lo activas, lo que escuchas en su historial)
+- Archivos de música del móvil
+- Tu propio servidor Subsonic o Jellyfin
+- Bandcamp y SoundCloud, y tus compras de Bandcamp
+- Radio por internet y podcasts
+
+Qué hace:
+- Inicio: canciones para ti y novedades, a partir de los artistas que eliges y de lo que escuchas, con datos de MusicBrainz y ListenBrainz, nunca del feed de YouTube
+- Páginas de artistas y de álbumes, una biblioteca con filtros, y más opciones al mantener pulsado
+- Un reproductor completo con la forma de onda de la canción para avanzar, desliza para pasar de canción, la letra y la cola dentro
+- Temporizador, velocidad, volumen igualado entre canciones, fundido o sin pausas exacto
+- Su propio motor de sonido: coma flotante de 32 bits a la frecuencia de la canción, ecualizador de 10 bandas, mono y balance
+- Corrección de auriculares con los ajustes de AutoEq para tu modelo, sonido envolvente en auriculares y reverberaciones: la de la PlayStation, o lugares como una cueva o un corredor de piedra
+- ListenBrainz, Libre.fm y Last.fm
+- Los detalles y la carátula de tus archivos de música corregidos desde MusicBrainz, solo en la app o escritos en el archivo
+- Estirar: una canción alargada muchas veces sin cambiar su tono (Paulstretch)
+- MilkDrop como visualizador detrás de las páginas o en el reproductor, con presets que puedes explorar, buscar y guardar, y un ajuste que reduce los destellos
+- Skins clásicos de Winamp (.wsz): el reproductor se convierte en las ventanas de Winamp y toda la app toma los colores del skin; se pueden descargar del Winamp Skin Museum
+- Lo que escuchas: artistas, canciones y álbumes más escuchados, contados solo en el teléfono
+- Un widget para la pantalla de inicio, y los controles de siempre en la pantalla de bloqueo y en las notificaciones
+- Letras sincronizadas (lrclib.net), portadas y nombres correctos (MusicBrainz)
+- Descarga canciones con sus etiquetas y portadas, y tus compras de Bandcamp tal como las compraste
+- Tema claro y oscuro, colores de la portada o del teléfono, colores invertidos y paletas para daltonismo; móviles y tablets
+- En inglés, español y catalán
+
+Sin anuncios y sin rastreo. Las contraseñas se guardan en el almacén de claves de Android.
+
+Nota: YouTube Music y SoundCloud son servicios que no son software libre, y el icono y la imagen de fondo son CC BY-NC-SA 4.0. El código es GPL-3.0 o posterior.

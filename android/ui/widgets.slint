@@ -1,0 +1,882 @@
+// The pieces every screen is made of, all on the tokens in theme.slint.
+
+import { Theme, Ic } from "theme.slint";
+import { App, Row, Feature } from "state.slint";
+
+// a Material Symbol, coloured
+export component Sym inherits Image {
+    in property <string> name;
+    in property <color> tint: Theme.ink;
+    in property <length> size: 24px;
+    width: size;
+    height: size;
+    source: Ic.get(name);
+    colorize: tint;
+    image-fit: contain;
+}
+
+// a song's sound in a small ring ("FLAC 24/192", "AAC 128k")
+export component QBadge inherits Rectangle {
+    in property <string> text;
+    width: t.preferred-width + 8px;
+    height: 14px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.ink2.with-alpha(0.6);
+    t := Text {
+        text: root.text;
+        color: Theme.ink2;
+        font-size: 9px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// "AI" in a small box: YouTube labels the song as made with AI
+export component AiBadge inherits Rectangle {
+    width: 22px;
+    height: 14px;
+    border-radius: 4px;
+    background: Theme.accent;
+    Text {
+        text: "AI";
+        color: Theme.paper;
+        font-size: 9px;
+        font-weight: 800;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// where a song comes from: its service's mark, or a folder for a file (`name`: an icon's)
+export component SrcBadge inherits Sym {
+    in property <string> text;
+    name: root.text;
+    size: 14px;
+    tint: Theme.ink2;
+}
+
+
+// a symbol to tap: 48px of room, a round shade while pressed
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <color> tint: Theme.ink;
+    in property <length> size: 24px;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: Theme.touch;
+    height: Theme.touch;
+    opacity: enabled ? 1 : 0.4;
+    Rectangle {
+        width: parent.width - 4px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: ta.pressed ? Theme.press : transparent;
+        animate background { duration: 90ms; }
+    }
+    Sym {
+        name: root.icon;
+        tint: root.tint;
+        size: root.size;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// a button: a rounded pill, pink when it's the one to press
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 40px;
+    min-width: 64px;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    background: primary ? (ta.pressed ? Theme.soft : Theme.fill) : (ta.pressed ? Theme.press : transparent);
+    border-width: primary ? 0 : Theme.line;
+    border-color: Theme.ink.with-alpha(0.35);
+    opacity: enabled ? 1 : 0.45;
+    HorizontalLayout {
+        padding-left: root.icon != "" ? 12px : 18px;
+        padding-right: 18px;
+        spacing: 6px;
+        alignment: center;
+        if root.icon != "": Sym {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            size: 20px;
+            tint: root.primary ? Theme.on-pink : Theme.ink;
+        }
+        Text {
+            text: root.text;
+            color: root.primary ? Theme.on-pink : Theme.ink;
+            font-size: Theme.t-body;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        y: min(0px, (parent.height - 48px) / 2);
+        height: max(parent.height, 48px);
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// a filter chip: outlined, filled plum-pink when on
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked;
+    height: 32px;
+    border-radius: 16px;
+    background: on ? Theme.fill : ta.pressed ? Theme.press : transparent;
+    border-width: on ? 0 : Theme.line;
+    border-color: Theme.ink.with-alpha(0.35);
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text {
+            text: root.text;
+            font-size: 13px;
+            font-weight: root.on ? 800 : 600;
+            color: root.on ? Theme.on-pink : Theme.ink;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        y: -8px;
+        height: parent.height + 16px;
+        clicked => { root.clicked(); }
+    }
+}
+
+// a text field: a rounded well with a symbol at its start
+export component Field inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> secret;
+    in property <bool> search;
+    in property <string> icon: search ? "search" : "";
+    in-out property <string> text;
+    callback accepted(string);
+    callback edited(string);
+    height: 44px;
+    border-radius: 22px;
+    background: Theme.dark ? #ffffff14 : #4f3f6e10;
+    border-width: input.has-focus ? 1.5px : 0px;
+    border-color: Theme.accent;
+    HorizontalLayout {
+        padding-left: root.icon != "" ? 12px : 16px;
+        padding-right: 8px;
+        spacing: 8px;
+        if root.icon != "": Sym {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            size: 20px;
+            tint: Theme.ink2;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            input := TextInput {
+                width: parent.width;
+                text <=> root.text;
+                color: Theme.ink;
+                font-size: 16px;
+                vertical-alignment: center;
+                single-line: true;
+                selection-background-color: Theme.fill;
+                input-type: root.secret ? InputType.password : root.search ? InputType.search : InputType.text;
+                edited => { root.edited(self.text); }
+                accepted => {
+                    // the keyboard away: the results are under it
+                    self.clear-focus();
+                    root.accepted(self.text);
+                }
+            }
+            Text {
+                text: root.placeholder;
+                color: Theme.ink2;
+                font-size: 15px;
+                vertical-alignment: center;
+                overflow: elide;
+                width: parent.width;
+                visible: root.text == "";
+            }
+        }
+        if root.text != "": IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: "close";
+            size: 20px;
+            tint: Theme.ink2;
+            width: 40px;
+            height: 40px;
+            clicked => {
+                root.text = "";
+                root.edited("");
+            }
+        }
+    }
+}
+
+// a photo in its thin frame (the magazine's way): white paper round the picture, a hairline,
+// a soft shadow; a note when there's no picture
+export component Photo inherits Rectangle {
+    in property <image> source;
+    in property <bool> has-image;
+    in property <length> pad: 3px;
+    in property <bool> round;
+    background: Theme.frame;
+    border-radius: round ? self.width / 2 : 4px;
+    border-width: Theme.line;
+    border-color: Theme.hair;
+    drop-shadow-blur: 6px;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-color: #2a20403a;
+    Rectangle {
+        x: root.pad;
+        y: root.pad;
+        width: parent.width - 2 * root.pad;
+        height: parent.height - 2 * root.pad;
+        border-radius: root.round ? self.width / 2 : 2px;
+        background: Theme.placeholder;
+        clip: true;
+        if root.has-image: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.source;
+            image-fit: cover;
+        }
+        if !root.has-image: Sym {
+            name: "note";
+            size: min(parent.width * 0.4, 40px);
+            tint: Theme.ink2.with-alpha(0.6);
+        }
+    }
+}
+
+// the magazine's caption: ▲ and the words
+export component Caption inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> color: Theme.ink;
+    in property <length> size: Theme.t-caption;
+    in property <int> weight: 800;
+    in property <TextHorizontalAlignment> align: left;
+    spacing: 2px;
+    alignment: root.align == TextHorizontalAlignment.center ? LayoutAlignment.center : LayoutAlignment.stretch;
+    Text {
+        text: "▲";
+        font-family: Theme.regular;
+        font-size: root.size - 2px;
+        color: Theme.accent;
+        vertical-alignment: center;
+        horizontal-stretch: 0;
+    }
+    Text {
+        text: root.text;
+        font-size: root.size;
+        font-weight: root.weight;
+        color: root.color;
+        overflow: elide;
+        vertical-alignment: center;
+        horizontal-alignment: root.align;
+        horizontal-stretch: root.align == TextHorizontalAlignment.center ? 0 : 1;
+    }
+}
+
+// a page's heading: its name in the heavy type 
+export component PageHeading inherits Text {
+    font-family: Theme.black;
+    font-size: Theme.t-page;
+    color: Theme.ink1;
+    overflow: elide;
+}
+
+// a section's title, with ▶ (play it all) and → (see it all) when asked for
+export component SectionHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <bool> playable;
+    in property <bool> more;
+    callback play;
+    callback all;
+    height: 48px;
+    spacing: 0px;
+    Text {
+        text: root.title;
+        font-family: Theme.black;
+        font-size: Theme.t-section;
+        color: Theme.ink1;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    if root.playable: IconButton {
+        icon: "play";
+        tint: Theme.ink;
+        clicked => { root.play(); }
+    }
+    if root.more: IconButton {
+        icon: "forward";
+        tint: Theme.ink;
+        clicked => { root.all(); }
+    }
+}
+
+// a long press: the press held half a second without moving off
+export component Press inherits TouchArea {
+    callback tapped;
+    callback held;
+    property <bool> fired;
+    pointer-event(e) => {
+        if e.kind == PointerEventKind.down {
+            self.fired = false;
+        }
+    }
+    clicked => {
+        if !self.fired {
+            root.tapped();
+        }
+    }
+    Timer {
+        interval: 480ms;
+        running: root.pressed && !root.fired;
+        triggered => {
+            root.fired = true;
+            root.held();
+        }
+    }
+}
+
+// a song's line: its cover, title, who, its length and ⋮ for the sheet
+export component SongRow inherits Rectangle {
+    in property <Row> item;
+    in property <bool> numbered;
+    in property <int> number;
+    in property <bool> round: item.kind == 3;
+    in property <bool> show-more: true;
+    callback tapped;
+    callback held;
+    height: 64px;
+    background: pa.pressed ? Theme.press : transparent;
+    animate background { duration: 90ms; }
+    pa := Press {
+        tapped => { root.tapped(); }
+        held => { root.held(); }
+    }
+    HorizontalLayout {
+        padding-left: Theme.s4;
+        padding-right: root.show-more ? 0px : Theme.s4;
+        spacing: Theme.s3;
+        if root.numbered: Text {
+            width: 20px;
+            text: root.number;
+            font-family: Theme.bold;
+            font-size: 13px;
+            color: Theme.ink2;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+        Photo {
+            y: 8px;
+            width: 48px;
+            height: 48px;
+            pad: 2px;
+            round: root.round;
+            source: root.item.image;
+            has-image: root.item.has-image;
+            Rectangle {
+                visible: root.item.current;
+                border-radius: parent.border-radius;
+                background: #1a142b80;
+                Sym {
+                    name: "wave";
+                    size: 22px;
+                    tint: #ffffff;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.item.title;
+                color: root.item.current ? Theme.accent : Theme.ink;
+                font-size: Theme.t-title;
+                font-weight: 700;
+                overflow: elide;
+            }
+            if root.item.sub != "" || root.item.src != "" || root.item.ai || root.item.q != "": HorizontalLayout {
+                spacing: 6px;
+                if root.item.src != "": SrcBadge {
+                    y: (parent.height - self.height) / 2;
+                    text: root.item.src;
+                }
+                if root.item.q != "": QBadge {
+                    y: (parent.height - self.height) / 2;
+                    text: root.item.q;
+                }
+                if root.item.ai: AiBadge {
+                    y: (parent.height - self.height) / 2;
+                }
+                Text {
+                    text: root.item.sub;
+                    color: Theme.ink2;
+                    font-size: 13px;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+        if root.item.liked: Sym {
+            y: (parent.height - self.height) / 2;
+            name: "heart-fill";
+            size: 16px;
+            tint: Theme.accent;
+        }
+        if root.item.right != "": Text {
+            text: root.item.right;
+            color: Theme.ink2;
+            font-size: Theme.t-caption;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            horizontal-stretch: 0;
+            min-width: 36px;
+        }
+        if root.show-more: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: "more";
+            tint: Theme.ink2;
+            size: 22px;
+            clicked => { root.held(); }
+        }
+    }
+}
+
+// a tile on a shelf: the cover in its frame, the ▲ caption, who under it
+export component Tile inherits VerticalLayout {
+    in property <Feature> item;
+    in property <length> size: 136px;
+    in property <bool> round;
+    callback tapped;
+    callback held;
+    width: size;
+    spacing: Theme.s1;
+    Photo {
+        width: root.size;
+        height: root.size;
+        pad: root.round ? 3px : 4px;
+        round: root.round;
+        source: root.item.image;
+        has-image: root.item.has-image;
+        transform-scale: pa.pressed ? 0.97 : 1;
+        animate transform-scale { duration: 90ms; }
+        pa := Press {
+            tapped => { root.tapped(); }
+            held => { root.held(); }
+        }
+    }
+    Rectangle { height: 2px; }
+    if !root.round: Caption {
+        text: root.item.title;
+        size: 13px;
+    }
+    if root.round: Text {
+        text: root.item.title;
+        font-size: 13px;
+        font-weight: 800;
+        color: Theme.ink;
+        overflow: elide;
+        horizontal-alignment: center;
+    }
+    if root.item.sub != "": Text {
+        text: root.item.sub;
+        font-size: Theme.t-caption;
+        color: Theme.ink2;
+        overflow: elide;
+        horizontal-alignment: root.round ? center : left;
+    }
+}
+
+// a shelf of tiles, scrolling sideways
+export component TileShelf inherits Flickable {
+    in property <[Feature]> items;
+    in property <length> size: 136px;
+    in property <bool> round;
+    callback tapped(int);
+    callback held(int);
+    height: row.preferred-height;
+    content-width: row.preferred-width;
+    content-height: self.height;
+    interactive: row.preferred-width > self.width;
+    row := HorizontalLayout {
+        padding-left: Theme.s4;
+        padding-right: Theme.s4;
+        padding-bottom: Theme.s1;
+        spacing: Theme.s3;
+        for f[i] in root.items: Tile {
+            item: f;
+            size: root.size;
+            round: root.round;
+            tapped => { root.tapped(i); }
+            held => { root.held(i); }
+        }
+    }
+}
+
+// songs in columns of four rows, the columns scrolling sideways (the next one peeking)
+export component SongGrid inherits Flickable {
+    in property <[Feature]> items;
+    in property <length> col-w: min(self.width - 40px, 420px);
+    callback tapped(int);
+    callback held(int);
+    property <int> cols: ceil(root.items.length / 4);
+    property <int> rows: min(4, root.items.length);
+    height: rows * 60px;
+    content-width: cols * col-w + Theme.s4;
+    content-height: self.height;
+    interactive: cols > 1;
+    for f[i] in root.items: Rectangle {
+        x: floor(i / 4) * root.col-w + Theme.s2;
+        y: mod(i, 4) * 60px;
+        width: root.col-w - Theme.s2;
+        height: 60px;
+        border-radius: Theme.r-sm;
+        background: pa.pressed ? Theme.press : transparent;
+        pa := Press {
+            tapped => { root.tapped(i); }
+            held => { root.held(i); }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s2;
+            padding-right: Theme.s2;
+            spacing: Theme.s3;
+            Photo {
+                y: 6px;
+                width: 48px;
+                height: 48px;
+                pad: 2px;
+                source: f.image;
+                has-image: f.has-image;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: f.title;
+                    color: Theme.ink;
+                    font-size: Theme.t-title;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    if f.src != "": SrcBadge {
+                        y: (parent.height - self.height) / 2;
+                        text: f.src;
+                    }
+                    Text {
+                        text: f.sub;
+                        color: Theme.ink2;
+                        font-size: 13px;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// the spine down the right edge of the pages: the page's name on plum, ©nekozame on pink,
+// on old paper
+export component Spine inherits Rectangle {
+    in property <string> name;
+    in property <string> en;
+    width: 28px;
+    background: Theme.fill;
+    Rectangle {
+        y: 0;
+        height: parent.height * 0.6;
+        background: Theme.spine;
+        Text {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: parent.height * 0.9;
+            height: 28px;
+            text: root.name;
+            font-family: Theme.black;
+            font-size: 16px;
+            color: Theme.spine-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            transform-rotation: 90deg;
+        }
+    }
+    Text {
+        x: (parent.width - self.width) / 2;
+        y: parent.height * 0.6 + (parent.height * 0.4 - self.height) / 2;
+        width: parent.height * 0.38;
+        height: 20px;
+        text: root.en;
+        font-family: Theme.bold;
+        font-size: 10px;
+        color: Theme.on-pink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        transform-rotation: 90deg;
+    }
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: @image-url("../art/spine-paper.png");
+        image-fit: fill;
+        opacity: 0.4;
+    }
+}
+
+// a switch: a track with a knob, pink when on
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled;
+    width: 48px;
+    height: 28px;
+    border-radius: 14px;
+    background: on ? Theme.fill : Theme.ink.with-alpha(0.2);
+    animate background { duration: 120ms; }
+    Rectangle {
+        x: root.on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: root.on ? Theme.on-pink : Theme.frame;
+        animate x { duration: 140ms; easing: ease-out; }
+    }
+    TouchArea {
+        y: -10px;
+        height: parent.height + 20px;
+        enabled: root.enabled;
+        clicked => { root.toggled(); }
+    }
+}
+
+// a settings line: a symbol, the name, what's set, and whatever goes at the end
+// an "i" in a ring: tapped, what's by it is explained
+export component InfoDot inherits Rectangle {
+    in-out property <bool> open;
+    width: 36px;
+    height: 36px;
+    Rectangle {
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        border-width: 1.5px;
+        border-color: root.open ? Theme.accent : Theme.ink2;
+        Text {
+            text: "i";
+            font-size: 12px;
+            font-weight: 700;
+            color: root.open ? Theme.accent : Theme.ink2;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        clicked => { root.open = !root.open; }
+    }
+}
+
+// what a setting is, under its row
+export component InfoText inherits HorizontalLayout {
+    in property <string> text;
+    padding-left: 56px;
+    padding-right: Theme.s4;
+    padding-bottom: Theme.s2;
+    Text {
+        text: root.text;
+        font-size: 13px;
+        color: Theme.ink2;
+        wrap: word-wrap;
+    }
+}
+
+export component SettingRow inherits Rectangle {
+    // what it is, in a few words: its "i" tapped, an InfoText under the row shows it (a text
+    // of its own in the page's column, so its lines have their room)
+    in property <string> info;
+    out property <bool> info-open;
+    in property <string> icon;
+    in property <string> title;
+    in property <string> value;
+    in property <bool> tappable: true;
+    // what's under the title kept to one line (a long name cut short, not wrapped)
+    in property <bool> one-line;
+    // it doesn't apply now (another setting overrides it): dimmed, not tappable
+    in property <bool> dimmed;
+    opacity: dimmed ? 0.4 : 1;
+    callback tapped;
+    min-height: 56px;
+    background: tappable && ta.pressed ? Theme.press : transparent;
+    ta := TouchArea {
+        enabled: root.tappable && !root.dimmed;
+        clicked => { root.tapped(); }
+    }
+    HorizontalLayout {
+        padding-left: Theme.s4;
+        padding-right: Theme.s4;
+        spacing: Theme.s4;
+        if root.icon != "": Sym {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            tint: Theme.ink2;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            // (the words take the room: a button or a switch after them keeps its own size)
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 2px;
+                // (the title takes the row: its room is the row's, whatever language it's in)
+                Text {
+                    text: root.title;
+                    font-size: Theme.t-title;
+                    font-weight: 700;
+                    color: Theme.ink;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if root.info != "": InfoDot {
+                    horizontal-stretch: 0;
+                    open <=> root.info-open;
+                }
+            }
+            if root.value != "": Text {
+                text: root.value;
+                font-size: 13px;
+                color: Theme.ink2;
+                wrap: root.one-line ? no-wrap : word-wrap;
+                overflow: root.one-line ? elide : clip;
+            }
+        }
+        @children
+    }
+}
+
+// a slider: a track and a knob, 0 to 1
+export component Slider inherits Rectangle {
+    in-out property <float> value;
+    callback changed-to(float);
+    // while it's dragged
+    callback moving(float);
+    // held: a page around it shouldn't scroll then
+    out property <bool> held: ta.pressed;
+    in property <bool> enabled: true;
+    // a mark at its middle (a balance's centre)
+    in property <bool> notch;
+    // where the finger has it, shown while it's held and a moment after (until what was set
+    // comes back as `value`): `value` itself is never written here, so it keeps following
+    // whoever sets it
+    property <float> drag;
+    property <bool> settling;
+    property <float> shown: ta.pressed || settling ? drag : value;
+    // where the finger is, 0 to 1; with a middle mark, the middle holds on to it a little
+    pure function at(x: length, w: length) -> float {
+        root.notch && abs(x / w - 0.5) < 0.045 ? 0.5 : clamp(x / w, 0, 1)
+    }
+    height: 40px;
+    Timer {
+        interval: 250ms;
+        running: root.settling;
+        triggered => { root.settling = false; }
+    }
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.ink.with-alpha(0.2);
+    }
+    if root.notch: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 2px;
+        height: 14px;
+        border-radius: 1px;
+        background: Theme.ink.with-alpha(0.45);
+    }
+    if !root.notch: Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: parent.width * root.shown;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+    // (with a middle: filled from the middle to where it is)
+    if root.notch: Rectangle {
+        x: parent.width * min(0.5, root.shown);
+        y: (parent.height - self.height) / 2;
+        width: parent.width * abs(root.shown - 0.5);
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        x: parent.width * root.shown - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.fill;
+        border-width: 2px;
+        border-color: Theme.on-pink;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        moved => {
+            if self.pressed {
+                root.drag = root.at(self.mouse-x, self.width);
+                root.moving(root.drag);
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.drag = root.at(self.mouse-x, self.width);
+            }
+            if e.kind == PointerEventKind.up {
+                root.settling = true;
+                root.changed-to(root.drag);
+            }
+        }
+    }
+}
+
+// a line of quiet text (an empty page, a status), centred, with a symbol over it
+export component Empty inherits VerticalLayout {
+    in property <string> icon;
+    in property <string> text;
+    alignment: center;
+    spacing: Theme.s3;
+    padding: Theme.s6;
+    if root.icon != "": HorizontalLayout {
+        alignment: center;
+        Sym {
+            name: root.icon;
+            size: 40px;
+            tint: Theme.ink2.with-alpha(0.7);
+        }
+    }
+    Text {
+        text: root.text;
+        font-size: Theme.t-body;
+        color: Theme.ink2;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}

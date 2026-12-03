@@ -1,0 +1,5 @@
+# a machine to build the app on: Rust, a JDK, what Skia is built with (gn, ninja, python), and
+# fdroidserver for nekozame's own F-Droid repo (the Android SDK comes from outside, in ANDROID_HOME)
+FROM docker.io/library/rust:1.100.0
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-21-jdk-headless unzip generate-ninja ninja-build python3 git openssh-client fdroidserver && rm -rf /var/lib/apt/lists/*
+RUN rustup target add aarch64-linux-android x86_64-linux-android

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- plain http allowed: the player reads YouTube's audio from the app's own proxy on
+     127.0.0.1, and many radio stations stream over http only -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

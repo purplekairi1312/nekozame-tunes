@@ -1,0 +1,1458 @@
+// The player: small above the tabs, and the full sheet it opens into (the cover, the waveform,
+// the buttons; the lyrics and the queue inside it).
+
+import { ListView } from "std-widgets.slint";
+import { Theme, Ic } from "theme.slint";
+import { App, Row } from "state.slint";
+import { Sym, IconButton, Photo, Caption, SongRow, Pill, Field, Press, SrcBadge, AiBadge, QBadge } from "widgets.slint";
+
+// the song on, small, floating over the page above the tabs: tap or swipe up for the player
+export component MiniPlayer inherits Rectangle {
+    callback open;
+    height: 64px;
+    border-radius: Theme.r-md;
+    background: Theme.sheet;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #1a142b4d;
+    clip: true;
+    // how far it's been pulled up
+    property <length> pulled: ta.pressed ? max(0px, ta.pressed-y - ta.mouse-y) : 0px;
+    ta := TouchArea {
+        clicked => { root.open(); }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up && self.pressed-y - self.mouse-y > 40px {
+                root.open();
+            }
+        }
+    }
+    // how far the song is, a thin line along the bottom (not for a station)
+    if !App.live: Rectangle {
+        x: 0;
+        y: parent.height - 3px;
+        height: 3px;
+        width: parent.width * (App.duration > 0 ? clamp(App.position / App.duration, 0, 1) : 0);
+        background: Theme.accent;
+    }
+    HorizontalLayout {
+        padding: Theme.s2;
+        padding-right: Theme.s1;
+        spacing: Theme.s3;
+        Photo {
+            width: 48px;
+            height: 48px;
+            pad: 2px;
+            source: App.cover;
+            has-image: App.has-cover;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: App.now-title;
+                color: Theme.ink;
+                font-size: Theme.t-title;
+                font-weight: 800;
+                overflow: elide;
+            }
+            Text {
+                text: App.now-artist;
+                color: Theme.ink2;
+                font-size: 13px;
+                overflow: elide;
+            }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: App.mark == 1 ? "heart-fill" : "heart";
+            tint: App.mark == 1 ? Theme.accent : Theme.ink;
+            clicked => { App.like(); }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: App.playing ? "pause" : "play";
+            size: 30px;
+            clicked => { App.play-pause(); }
+        }
+        if !App.live: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: "next";
+            size: 28px;
+            clicked => { App.next(); }
+        }
+    }
+}
+
+// the seek bar as the song's own waveform: tap to jump, drag to scrub; the part played pink
+component Waveform inherits Rectangle {
+    in property <[float]> wave;
+    in property <float> progress;
+    callback seek(float);
+    height: 56px;
+    property <float> shown: ta.pressed ? clamp(ta.mouse-x / self.width, 0, 1) : progress;
+    property <length> step: self.width / max(1, wave.length);
+    // no waveform yet: a plain line
+    if root.wave.length == 0: Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.ink.with-alpha(0.25);
+        Rectangle {
+            x: 0;
+            width: parent.width * root.shown;
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+    for v[i] in root.wave: Rectangle {
+        x: i * root.step + root.step * 0.2;
+        width: max(1.5px, root.step * 0.6);
+        height: max(3px, v * root.height);
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: (i + 0.5) / root.wave.length <= root.shown ? Theme.accent : Theme.ink.with-alpha(0.3);
+    }
+    // the place under the finger
+    if ta.pressed: Rectangle {
+        x: root.width * root.shown - 1px;
+        width: 2px;
+        background: Theme.ink;
+    }
+    ta := TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up {
+                root.seek(clamp(self.mouse-x / self.width, 0, 1));
+            }
+        }
+    }
+}
+
+// the lyrics, full: the line sung now big and in the ink, the others quieter; tap to go back
+component LyricsView inherits Rectangle {
+    callback close;
+    clip: true;
+    // (not at the sides: a swipe in from the screen's edge is Android's Back)
+    TouchArea {
+        x: 40px;
+        width: parent.width - 80px;
+        clicked => { root.close(); }
+    }
+    if App.lyrics.length == 0: Text {
+        text: App.lyrics-status;
+        color: Theme.ink2;
+        font-size: Theme.t-title;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: lines.preferred-height;
+        content-width: self.width;
+        property <int> at: App.lyric-at;
+        // the line sung kept a third of the way down
+        changed at => {
+            if self.at >= 0 {
+                self.content-y = clamp(self.height / 3 - self.at * 72px, min(0px, self.height - self.content-height), 0px);
+            }
+        }
+        // (opened in the middle of a song: at the line sung at once)
+        init => {
+            if self.at >= 0 {
+                self.content-y = clamp(self.height / 3 - self.at * 72px, min(0px, self.height - self.content-height), 0px);
+            }
+        }
+        animate content-y { duration: 350ms; easing: ease-out; }
+        lines := VerticalLayout {
+            width: flick.width;
+            padding-top: Theme.s6;
+            padding-bottom: Theme.s6;
+            for l[i] in App.lyrics: Rectangle {
+                // (with a Winamp skin on: in its own letters, when they can write the line)
+                property <image> drawn: App.skin-on && App.skin-serial >= 0 ? App.skin-write(l, i == App.lyric-at) : @image-url("");
+                property <length> k: (self.width - 2 * Theme.s4) / 130;
+                height: App.lyric-at < 0 ? (self.drawn.width > 0 ? self.drawn.height * self.k : line.preferred-height) + 10px : 72px;
+                if self.drawn.width > 0: Image {
+                    x: Theme.s4;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width - 2 * Theme.s4;
+                    height: min(parent.drawn.height * parent.k, parent.height);
+                    source: parent.drawn;
+                    image-fit: contain;
+                    image-rendering: pixelated;
+                    opacity: i == App.lyric-at || App.lyric-at < 0 ? 1 : 0.55;
+                }
+                line := Text {
+                    visible: parent.drawn.width == 0;
+                    x: Theme.s4;
+                    width: parent.width - 2 * Theme.s4;
+                    text: l;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    // (one size and one weight for every line, so no line's words move to
+                    // another row as the song goes on: the line sung only grows in place)
+                    font-size: 19px;
+                    font-weight: 700;
+                    transform-scale: i == App.lyric-at ? 1.14 : 1;
+                    color: i == App.lyric-at ? Theme.ink : Theme.ink2.with-alpha(App.lyric-at < 0 ? 1 : 0.55);
+                    animate transform-scale, color { duration: 280ms; easing: ease-out; }
+                }
+                // held (not tapped: a finger scrolling or resting would jump the song by
+                // mistake): the song goes to this line. Tapped: as anywhere on the lyrics
+                // (not at the sides: a swipe in from the screen's edge is Android's Back)
+                lp := Press {
+                    x: 40px;
+                    width: parent.width - 80px;
+                    tapped => { root.close(); }
+                    held => {
+                        if App.lyric-at >= 0 {
+                            App.lyric-seek(i);
+                        }
+                    }
+                }
+                Rectangle {
+                    x: Theme.s3;
+                    width: parent.width - 2 * Theme.s3;
+                    border-radius: 12px;
+                    background: lp.pressed && App.lyric-at >= 0 ? Theme.press : transparent;
+                }
+            }
+        }
+    }
+}
+
+// the queue, sliding up inside the player
+component QueueSheet inherits Rectangle {
+    callback close;
+    border-radius: Theme.r-lg;
+    background: Theme.sheet;
+    drop-shadow-blur: 20px;
+    drop-shadow-color: #1a142b66;
+    TouchArea { }
+    property <bool> saving;
+    VerticalLayout {
+        padding-top: Theme.s2;
+        // the handle: drag or tap it down
+        Rectangle {
+            height: 28px;
+            Rectangle {
+                width: 40px;
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.ink.with-alpha(0.3);
+            }
+            hta := TouchArea {
+                clicked => { root.close(); }
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.up && self.mouse-y - self.pressed-y > 30px {
+                        root.close();
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s2;
+            height: 48px;
+            Text {
+                text: @tr("Queue");
+                font-family: Theme.black;
+                font-size: Theme.t-section;
+                color: Theme.ink1;
+                vertical-alignment: center;
+            }
+            Text {
+                text: App.queue.length > 0 ? "  " + App.queue.length : "";
+                font-size: Theme.t-caption;
+                color: Theme.ink2;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            IconButton {
+                icon: App.shuffle ? "shuffle" : "shuffle";
+                tint: App.shuffle ? Theme.accent : Theme.ink;
+                clicked => { App.toggle-shuffle(); }
+            }
+            IconButton {
+                icon: "playlist-add";
+                enabled: App.queue.length > 0;
+                clicked => { root.saving = !root.saving; }
+            }
+            IconButton {
+                icon: "delete";
+                enabled: App.queue.length > 0;
+                clicked => { App.clear-queue(); }
+            }
+        }
+        if root.saving: HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s2;
+            spacing: Theme.s2;
+            name := Field {
+                placeholder: @tr("Playlist name");
+                accepted(t) => {
+                    if t != "" {
+                        App.save-queue(t);
+                        root.saving = false;
+                    }
+                }
+            }
+            Pill {
+                text: @tr("Save");
+                primary: true;
+                enabled: name.text != "";
+                clicked => {
+                    App.save-queue(name.text);
+                    root.saving = false;
+                }
+            }
+        }
+        if App.queue.length == 0: Text {
+            text: @tr("Nothing in the queue");
+            color: Theme.ink2;
+            font-size: Theme.t-body;
+            horizontal-alignment: center;
+            vertical-stretch: 1;
+            vertical-alignment: center;
+        }
+        if App.queue.length > 0: qlist := Flickable {
+            vertical-stretch: 1;
+            content-height: App.queue.length * 64px + 16px;
+            content-width: self.width;
+            init => {
+                self.content-y = max(min(0px, self.height - self.content-height), -max(0, App.queue-at - 1) * 64px);
+            }
+            for r[i] in App.queue: SongRow {
+                y: i * 64px;
+                width: qlist.width;
+                item: r;
+                init => { App.need-art(2, i); }
+                tapped => { App.pick-queue(i); }
+                held => { App.queue-menu(i); }
+            }
+        }
+    }
+}
+
+// like, previous, the big round play, next, repeat
+component Controls inherits HorizontalLayout {
+    height: 96px;
+    alignment: space-between;
+    padding-left: Theme.s2;
+    padding-right: Theme.s2;
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        icon: App.mark == 1 ? "heart-fill" : "heart";
+        tint: App.mark == 1 ? Theme.accent : Theme.ink;
+        size: 26px;
+        clicked => { App.like(); }
+    }
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        width: 56px;
+        height: 56px;
+        icon: "prev";
+        size: 36px;
+        clicked => { App.prev(); }
+    }
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 80px;
+        height: 80px;
+        border-radius: 40px;
+        background: pta.pressed ? Theme.soft : Theme.fill;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 3px;
+        drop-shadow-color: #b0408a55;
+        transform-scale: pta.pressed ? 0.95 : 1;
+        animate transform-scale { duration: 90ms; }
+        if !App.loading: Sym {
+            name: App.playing ? "pause" : "play";
+            size: 40px;
+            tint: Theme.on-pink;
+        }
+        if App.loading: Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            border-width: 4px;
+            border-color: Theme.on-pink.with-alpha(0.35);
+            Rectangle {
+                width: 10px;
+                height: 10px;
+                border-radius: 5px;
+                background: Theme.on-pink;
+                x: 15px + 15px * cos(animation-tick() / 2.5ms * 1deg);
+                y: 15px + 15px * sin(animation-tick() / 2.5ms * 1deg);
+            }
+        }
+        pta := TouchArea {
+            clicked => { App.play-pause(); }
+        }
+    }
+    IconButton {
+        y: (parent.height - self.height) / 2;
+        width: 56px;
+        height: 56px;
+        icon: "next";
+        size: 36px;
+        clicked => { App.next(); }
+    }
+    // (a station has nothing to repeat: its place kept empty)
+    if App.live: Rectangle { width: 48px; }
+    if !App.live: IconButton {
+        y: (parent.height - self.height) / 2;
+        icon: App.repeat-mode == 2 ? "repeat-one" : "repeat";
+        tint: App.repeat-mode > 0 ? Theme.accent : Theme.ink;
+        size: 26px;
+        clicked => { App.cycle-repeat(); }
+    }
+}
+
+// the row under the controls: shuffle, the queue, the lyrics, the sleep timer and speed's sheet
+// (each in a place as wide as the control over it, the same way apart: the two rows' icons
+// stand in the same five columns)
+component Actions inherits HorizontalLayout {
+    height: 56px;
+    alignment: space-between;
+    padding-left: Theme.s2;
+    padding-right: Theme.s2;
+    if !App.live: Rectangle {
+        width: 48px;
+        IconButton {
+            icon: "shuffle";
+            tint: App.shuffle ? Theme.accent : Theme.ink2;
+            clicked => { App.toggle-shuffle(); }
+        }
+    }
+    Rectangle {
+        width: 56px;
+        IconButton {
+            icon: "queue";
+            tint: Theme.ink2;
+            clicked => { App.queue-open = true; }
+        }
+    }
+    if !App.live: Rectangle {
+        width: 80px;
+        IconButton {
+            icon: "lyrics";
+            tint: App.lyrics-mode ? Theme.accent : Theme.ink2;
+            clicked => { App.lyrics-mode = !App.lyrics-mode; }
+        }
+    }
+    Rectangle {
+        width: 56px;
+        IconButton {
+            icon: "sleep";
+            tint: App.sleep-text != "" ? Theme.accent : Theme.ink2;
+            clicked => { App.sleep-open = true; }
+        }
+        if App.sleep-text != "": Text {
+            y: parent.height - 12px;
+            text: App.sleep-text;
+            font-size: 10px;
+            font-weight: 800;
+            color: Theme.accent;
+            horizontal-alignment: center;
+            width: parent.width;
+        }
+    }
+    if !App.live: Rectangle {
+        width: 48px;
+        IconButton {
+            icon: "speed";
+            tint: App.speed != 1 ? Theme.accent : Theme.ink2;
+            clicked => { App.speed-open = true; }
+        }
+        if App.speed != 1: Text {
+            y: parent.height - 12px;
+            text: App.speed + "×";
+            font-size: 10px;
+            font-weight: 800;
+            color: Theme.accent;
+            horizontal-alignment: center;
+            width: parent.width;
+        }
+    }
+}
+
+// MilkDrop's preset on now, in the player while the visualizer is on: its name (tapped: the
+// presets' page), a heart to keep it, the next one
+component PresetLine inherits Rectangle {
+    height: 40px;
+    // the middle of the fourth column of the rows above (the sleep timer's)
+    property <length> fourth: self.width - Theme.s2 - 48px - (self.width - 2 * Theme.s2 - 288px) / 4 - 28px;
+    // (its icons under the row above's: the first under shuffle, the last two under the last two)
+    Sym {
+        x: Theme.s2 + 24px - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        name: "wave";
+        size: 18px;
+        tint: Theme.ink2;
+    }
+    Rectangle {
+        x: Theme.s2 + 24px + 9px + Theme.s2;
+        width: max(0px, root.fourth - Theme.touch / 2 - self.x);
+        TouchArea {
+            clicked => { App.open-presets(); }
+        }
+        Text {
+            width: 100%;
+            height: 100%;
+            text: App.milk-name;
+            color: Theme.ink2;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    IconButton {
+        x: root.fourth - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        icon: App.milk-is-fav ? "heart-fill" : "heart";
+        size: 20px;
+        tint: App.milk-is-fav ? Theme.accent : Theme.ink2;
+        clicked => { App.milk-fav(); }
+    }
+    IconButton {
+        x: root.width - Theme.s2 - 24px - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        icon: "next";
+        size: 20px;
+        tint: Theme.ink2;
+        clicked => { App.milk-next(); }
+    }
+}
+
+// a line of the skin player's list, as Winamp's playlist has them: "1. Artist - Title" and its
+// length, small and tight, in the skin's own letters (the screen's for a name they can't
+// write), the song on in its colour
+component SkinLine inherits Rectangle {
+    in property <Row> line;
+    in property <int> at;
+    in property <image> drawn;
+    // one of the skin's pixels
+    in property <length> px;
+    callback picked;
+    height: self.px * 13;
+    background: root.line.current ? App.skin-list-picked : lta.pressed ? App.skin-list-picked.with-alpha(0.5) : transparent;
+    lta := TouchArea {
+        clicked => { root.picked(); }
+    }
+    if root.drawn.width > 0: Image {
+        x: 0;
+        y: root.px * 3.5;
+        width: root.px * 243;
+        height: root.px * 6;
+        source: root.drawn;
+        image-fit: fill;
+    }
+    if root.drawn.width == 0: HorizontalLayout {
+        padding-right: root.px * 2;
+        spacing: root.px * 4;
+        Text {
+            horizontal-stretch: 1;
+            text: (root.at + 1) + ". " + (root.line.tag != "" ? root.line.tag + " - " : "") + root.line.title;
+            color: root.line.current ? App.skin-list-now : App.skin-list-ink;
+            font-size: root.px * 8;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.line.right;
+            color: root.line.current ? App.skin-list-now : App.skin-list-ink;
+            font-size: root.px * 8;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// one of the two the skin player's switch has: the queue, the visualizer
+component SkinTab inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> on;
+    callback picked;
+    height: 30px;
+    min-width: row.preferred-width + 16px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: App.skin-list-ink.with-alpha(self.on ? 0.9 : 0.3);
+    background: self.on ? App.skin-list-picked : ta.pressed ? App.skin-list-picked.with-alpha(0.5) : transparent;
+    ta := TouchArea {
+        clicked => { root.picked(); }
+    }
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: 4px;
+        if root.icon != "": Sym {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            size: 16px;
+            tint: root.on ? App.skin-list-now : App.skin-list-ink;
+        }
+        Text {
+            text: root.text;
+            color: root.on ? App.skin-list-now : App.skin-list-ink;
+            font-size: 12px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// the player as Winamp's windows (skin.rs draws them from the skin on), as large as the screen
+// is wide: the main window, and under it the playlist window with the queue in it
+component SkinPlayer inherits Rectangle {
+    callback close;
+    // a finger on the main window (where, 0 to 1 each way): the window's, or its thin bar's
+    function finger(kind: int, x: float, y: float) {
+        if self.side {
+            App.skin-shade-touch(kind, x * 275, y * 14);
+        } else {
+            App.skin-touch(kind, x * 275, y * 116);
+        }
+    }
+    // (the visualizer picked: see-through under the main window, MilkDrop drawn under it)
+    background: App.skin-vis ? transparent : App.skin-list-ground;
+    // a screen on its side: the main window as Winamp's own thin bar across the top, and under
+    // it the whole screen for the list, the visualizer, the cover or the lyrics
+    property <bool> side: self.width > self.height;
+    init => { App.skin-side = self.side; }
+    changed side => { App.skin-side = self.side; }
+    // (the app's own buttons under Winamp's windows: two rows upright, one on its side)
+    property <length> bar-h: self.side ? 48px : 96px;
+    property <length> under: self.bar-h;
+    property <length> w: self.side ? self.width - App.inset-left - App.inset-right : min(self.width - App.inset-left - App.inset-right, self.height * 0.45 * 275 / 116);
+    // one of the skin's pixels, on the screen: the main window's, and the list's and the
+    // frames' (no larger on a wide screen than they'd be upright)
+    property <length> px: self.w / 275;
+    property <length> lpx: self.side ? min(self.px, 2px) : self.px;
+    property <length> lw: self.lpx * 275;
+    property <length> left: self.side ? App.inset-left : (self.width - self.w) / 2;
+    property <length> top: App.inset-top;
+    property <length> win-h: self.side ? self.px * 14 : self.px * 116;
+    property <length> bar-y: self.height - App.inset-bottom - self.bar-h;
+    // (the equalizer's window, when shown: under the main one; upright only)
+    property <bool> eq: App.skin-eq && App.skin-has-eq && !self.side;
+    property <length> eq-h: self.eq ? self.px * 116 : 0px;
+    // where the list or the visualizer goes
+    property <length> rest-y: App.inset-top + self.win-h + self.eq-h;
+    property <length> rest-h: self.height - self.rest-y - App.inset-bottom - root.under;
+    TouchArea { }
+    // the visualizer: MilkDrop in a window of the skin's own, where the list was (a touch: the
+    // next preset), its preset's name along the bottom, with a heart to keep it. The window
+    // sees through there alone: the skin's ground everywhere else
+    if App.skin-tab != 0: Rectangle {
+        property <length> vx: root.left;
+        property <length> vy: root.rest-y;
+        property <length> vh: root.height - self.vy - App.inset-bottom - root.under;
+        // (on its side: no frame, the whole width)
+        property <bool> framed: App.skin-vis-framed && !root.side;
+        // the hole
+        property <length> hx: self.vx + (self.framed ? root.px * App.skin-vis-lw : 0px);
+        property <length> hy: self.vy + (self.framed ? root.px * 20 : 0px);
+        property <length> hw: root.w - (self.framed ? root.px * (App.skin-vis-lw + App.skin-vis-rw) : 0px);
+        property <length> hh: self.vh - (self.framed ? root.px * (20 + App.skin-vis-bh) : 0px);
+        // (told to the background: MilkDrop is drawn that large, there)
+        init => { App.vis-x = self.hx; App.vis-y = self.hy; App.vis-w = self.hw; App.vis-h = self.hh; }
+        changed hx => { App.vis-x = self.hx; }
+        changed hy => { App.vis-y = self.hy; }
+        changed hw => { App.vis-w = self.hw; }
+        changed hh => { App.vis-h = self.hh; }
+        Rectangle { x: 0; y: 0; width: parent.width; height: parent.hy; background: App.skin-list-ground; }
+        Rectangle { x: 0; y: parent.hy + parent.hh; width: parent.width; height: parent.height - self.y; background: App.skin-list-ground; }
+        Rectangle { x: 0; y: parent.hy; width: parent.hx; height: parent.hh; background: App.skin-list-ground; }
+        Rectangle { x: parent.hx + parent.hw; y: parent.hy; width: parent.width - self.x; height: parent.hh; background: App.skin-list-ground; }
+        if self.framed: Rectangle {
+            x: parent.vx;
+            y: parent.vy;
+            width: root.w;
+            height: parent.vh;
+            clip: true;
+            for i in Math.ceil((self.height - root.px * (20 + App.skin-vis-bh)) / (root.px * 29)): Rectangle {
+                y: root.px * 20 + i * root.px * 29;
+                height: root.px * 29;
+                Image {
+                    x: 0;
+                    width: root.px * App.skin-vis-lw;
+                    height: parent.height;
+                    source: App.skin-vis-left;
+                    image-fit: fill;
+                }
+                Image {
+                    x: parent.width - self.width;
+                    width: root.px * App.skin-vis-rw;
+                    height: parent.height;
+                    source: App.skin-vis-right;
+                    image-fit: fill;
+                }
+            }
+            Image {
+                y: 0;
+                width: parent.width;
+                height: root.px * 20;
+                source: App.skin-vis-top;
+                image-fit: fill;
+            }
+            Image {
+                y: parent.height - self.height;
+                width: parent.width;
+                height: root.px * App.skin-vis-bh;
+                source: App.skin-vis-bottom;
+                image-fit: fill;
+            }
+        }
+        // the cover, filling the window (cut to it)
+        if App.skin-tab == 2: Rectangle {
+            x: parent.hx;
+            y: parent.hy;
+            width: parent.hw;
+            height: parent.hh;
+            clip: true;
+            background: App.skin-list-ground;
+            // (the whole cover, as large as fits; behind it the same picture filling the
+            // window, faint, so no bare ground shows beside it)
+            if App.has-cover: Image {
+                width: 100%;
+                height: 100%;
+                source: App.cover;
+                image-fit: cover;
+                opacity: 0.28;
+            }
+            if App.has-cover: Image {
+                width: 100%;
+                height: 100%;
+                source: App.cover;
+                image-fit: contain;
+            }
+            if !App.has-cover: Sym {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                name: "album";
+                size: 96px;
+                tint: App.skin-list-ink.with-alpha(0.4);
+            }
+        }
+        if App.skin-tab == 1: TouchArea {
+            x: parent.hx;
+            y: parent.hy;
+            width: parent.hw;
+            height: parent.hh;
+            clicked => { App.milk-next(); }
+            if !App.active: Text {
+                text: @tr("The visualizer moves while music plays");
+                color: App.skin-list-ink;
+                font-size: 13px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                width: parent.width - 2 * Theme.s4;
+                x: Theme.s4;
+            }
+            Rectangle {
+                y: parent.height - self.height;
+                height: 40px;
+                background: App.skin-list-ground.with-alpha(0.82);
+                visible: App.milk-name != "" && App.active;
+                HorizontalLayout {
+                    padding-left: Theme.s3;
+                    padding-right: Theme.s2;
+                    spacing: Theme.s2;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        // (the name tapped: the presets' page)
+                        TouchArea {
+                            clicked => { App.open-presets(); }
+                        }
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: App.milk-name;
+                            color: App.skin-list-ink;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    IconButton {
+                        icon: "library";
+                        size: 20px;
+                        tint: App.skin-list-ink;
+                        clicked => { App.open-presets(); }
+                    }
+                    IconButton {
+                        icon: App.milk-is-fav ? "heart-fill" : "heart";
+                        size: 20px;
+                        tint: App.milk-is-fav ? App.skin-list-now : App.skin-list-ink;
+                        clicked => { App.milk-fav(); }
+                    }
+                    IconButton {
+                        icon: "next";
+                        size: 20px;
+                        tint: App.skin-list-ink;
+                        clicked => { App.milk-next(); }
+                    }
+                }
+            }
+        }
+        // the lyrics, over the cover or the visualizer when asked for, on a shade so they read
+        // (not over the visualizer's own line of buttons)
+        if App.skin-lyrics: Rectangle {
+            x: parent.hx;
+            y: parent.hy;
+            width: parent.hw;
+            height: parent.hh - (App.skin-tab == 1 ? 40px : 0px);
+            background: App.skin-list-ground.with-alpha(0.66);
+            LyricsView { }
+        }
+    }
+    win := Image {
+        x: root.left;
+        y: root.top;
+        width: root.w;
+        height: root.win-h;
+        source: App.skin-frame;
+        image-fit: fill;
+    }
+    // a name the skin's letters can't write (another alphabet), in the screen's own
+    if App.skin-title != "" && !root.side: Text {
+        x: win.x + root.px * 111;
+        y: win.y + root.px * 24;
+        width: root.px * 154;
+        height: root.px * 12;
+        text: App.skin-title;
+        color: App.skin-ink;
+        font-size: root.px * 8;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    TouchArea {
+        x: win.x;
+        y: win.y;
+        width: win.width;
+        height: win.height;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.finger(0, self.mouse-x / self.width, self.mouse-y / self.height);
+            } else if e.kind == PointerEventKind.up {
+                root.finger(2, self.mouse-x / self.width, self.mouse-y / self.height);
+            } else if e.kind == PointerEventKind.cancel {
+                root.finger(3, 0, 0);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.finger(1, self.mouse-x / self.width, self.mouse-y / self.height);
+            }
+        }
+    }
+    if root.eq: Image {
+        x: root.left;
+        y: App.inset-top + root.px * 116;
+        width: root.w;
+        height: root.eq-h;
+        source: App.skin-eq-frame;
+        image-fit: fill;
+        TouchArea {
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down {
+                    App.skin-eq-touch(0, self.mouse-x / self.width * 275, self.mouse-y / self.height * 116);
+                } else if e.kind == PointerEventKind.up {
+                    App.skin-eq-touch(2, self.mouse-x / self.width * 275, self.mouse-y / self.height * 116);
+                } else if e.kind == PointerEventKind.cancel {
+                    App.skin-eq-touch(3, 0, 0);
+                }
+            }
+            moved => {
+                if self.pressed {
+                    App.skin-eq-touch(1, self.mouse-x / self.width * 275, self.mouse-y / self.height * 116);
+                }
+            }
+        }
+    }
+    // the playlist window: its top, its sides (a piece of each, one under another), its bottom
+    list := Rectangle {
+        x: (root.width - root.lw) / 2;
+        y: root.rest-y;
+        width: root.lw;
+        height: root.height - self.y - App.inset-bottom - root.under;
+        clip: true;
+        visible: App.skin-tab == 0;
+        property <length> top-h: App.skin-framed ? root.lpx * 20 : 0px;
+        property <length> bottom-h: App.skin-framed ? root.lpx * 38 : 0px;
+        property <length> left-w: App.skin-framed ? root.lpx * 12 : 0px;
+        property <length> right-w: App.skin-framed ? root.lpx * 20 : 0px;
+        if App.skin-framed: Rectangle {
+            for i in Math.ceil((list.height - list.top-h - list.bottom-h) / (root.lpx * 29)): Rectangle {
+                y: list.top-h + i * root.lpx * 29;
+                height: root.lpx * 29;
+                Image {
+                    x: 0;
+                    width: list.left-w;
+                    height: parent.height;
+                    source: App.skin-left;
+                    image-fit: fill;
+                }
+                Image {
+                    x: parent.width - self.width;
+                    width: list.right-w;
+                    height: parent.height;
+                    source: App.skin-right;
+                    image-fit: fill;
+                }
+            }
+            Image {
+                y: 0;
+                width: parent.width;
+                height: list.top-h;
+                source: App.skin-top;
+                image-fit: fill;
+            }
+            Image {
+                y: parent.height - self.height;
+                width: parent.width;
+                height: list.bottom-h;
+                source: App.skin-bottom;
+                image-fit: fill;
+            }
+        }
+        ListView {
+            x: list.left-w;
+            y: list.top-h;
+            width: parent.width - list.left-w - list.right-w;
+            height: parent.height - list.top-h - list.bottom-h;
+            for r[i] in App.queue: SkinLine {
+                line: r;
+                at: i;
+                drawn: App.skin-lines[i];
+                px: root.lpx;
+                picked => { App.pick-queue(i); }
+            }
+        }
+    }
+    // what Winamp's windows have no button for, in words: what's shown under the main window
+    // (the queue, the visualizer, the cover, the lyrics), then closing, liking the song, putting
+    // it in a playlist, the skins, the rest
+    HorizontalLayout {
+        x: App.inset-left;
+        y: root.bar-y;
+        width: root.side ? root.w * 0.45 : root.width - App.inset-left - App.inset-right;
+        height: 44px;
+        padding-left: Theme.s2;
+        padding-right: Theme.s2;
+        padding-top: 8px;
+        padding-bottom: 6px;
+        spacing: 6px;
+        SkinTab {
+            horizontal-stretch: 1;
+            text: @tr("Queue");
+            on: App.skin-tab == 0;
+            picked => { App.skin-tab = 0; App.skin-vis = false; }
+        }
+        SkinTab {
+            horizontal-stretch: 1;
+            text: @tr("Cover");
+            on: App.skin-tab == 2;
+            picked => { App.skin-tab = 2; App.skin-vis = false; }
+        }
+        SkinTab {
+            horizontal-stretch: 1;
+            text: @tr("Visualizer");
+            on: App.skin-tab == 1;
+            picked => {
+                App.skin-tab = 1;
+                App.skin-vis = true;
+                App.skin-vis-wanted();
+            }
+        }
+        // (not one of the three: laid over the cover or the visualizer, on or off)
+        Rectangle { width: 6px; }
+        SkinTab {
+            icon: "lyrics";
+            text: @tr("Lyrics");
+            on: App.skin-lyrics && App.skin-tab != 0;
+            picked => {
+                if App.skin-tab == 0 {
+                    App.skin-lyrics = true;
+                    App.skin-tab = 2;
+                } else {
+                    App.skin-lyrics = !App.skin-lyrics;
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        x: root.side ? App.inset-left + root.w * 0.45 : App.inset-left;
+        y: root.side ? root.bar-y - 2px : root.bar-y + 44px;
+        width: root.side ? root.w * 0.55 : root.width - App.inset-left - App.inset-right;
+        height: 52px;
+        padding-left: Theme.s2;
+        padding-right: Theme.s2;
+        spacing: 6px;
+        IconButton {
+            icon: "down";
+            size: 30px;
+            tint: App.skin-list-ink;
+            clicked => { root.close(); }
+        }
+        VerticalLayout {
+            alignment: center;
+            SkinTab {
+                icon: App.mark == 1 ? "heart-fill" : "heart";
+                text: App.mark == 1 ? @tr("Liked") : @tr("Like");
+                on: App.mark == 1;
+                picked => { App.like(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SkinTab {
+                icon: "playlist-add";
+                text: @tr("Playlist");
+                picked => { App.playing-to-playlist(); }
+            }
+        }
+        // (on its side: the song's name, which the thin bar has no room for)
+        Text {
+            horizontal-stretch: 1;
+            text: !root.side ? "" : App.now-artist != "" ? App.now-artist + " - " + App.now-title : App.now-title;
+            color: App.skin-list-ink;
+            font-size: 13px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        IconButton {
+            icon: "palette";
+            tint: App.skin-list-ink;
+            clicked => { App.open-skins(); }
+        }
+        IconButton {
+            icon: "more";
+            tint: App.skin-list-ink;
+            clicked => { App.player-menu(); }
+        }
+    }
+}
+
+export component PlayerSheet inherits Rectangle {
+    in property <bool> wide;
+    callback close;
+    // the cover swiped sideways
+    in-out property <length> swipe;
+    // the sheet pulled down
+    property <length> pull: hta.pressed ? max(0px, hta.mouse-y - hta.pressed-y) : 0px;
+    property <bool> veiled: App.milk-live;
+    clip: true;
+    TouchArea { }
+    // over the water: a veil going down into the paper, so the words read
+    Rectangle {
+        // (as see-through as Settings' Transparency says)
+        visible: !App.skin-on;
+        background: @linear-gradient(180deg, Theme.paper.with-alpha(Theme.glass-alpha * (root.veiled ? 0.7 : 0.55)) 0%, Theme.paper.with-alpha(Theme.glass-alpha * 0.85) 50%, Theme.paper.with-alpha(min(0.96, Theme.glass-alpha + 0.1)) 100%);
+    }
+    // the cover's colour, faint, at the top
+    Rectangle {
+        height: parent.height * 0.5;
+        y: 0;
+        visible: !App.skin-on;
+        background: @linear-gradient(180deg, Theme.fill.with-alpha(0.35) 0%, Theme.fill.with-alpha(0) 100%);
+    }
+    // (not under a Winamp skin: its player is all there is, and its visualizer sees through)
+    Rectangle {
+        visible: !App.skin-on;
+        VerticalLayout {
+            padding-top: App.inset-top;
+            padding-bottom: App.inset-bottom + Theme.s2;
+            padding-left: App.inset-left + Theme.s2;
+            padding-right: App.inset-right + Theme.s2;
+            spacing: 0px;
+            // the top: ⌄ to close (and pull down), where it plays from, ⋮
+            HorizontalLayout {
+                height: 56px;
+                IconButton {
+                    icon: "down";
+                    size: 30px;
+                    clicked => { root.close(); }
+                }
+                // (as wide as the share button on the other side: the line stays in the middle)
+                Rectangle { width: Theme.touch; }
+                mid := Rectangle {
+                    horizontal-stretch: 1;
+                    // (never wider than what's between ⌄ and ⋮, however long the album's line is)
+                    min-width: 0px;
+                    clip: true;
+                    // the year's and the genres' width, measured: the album's name takes the rest
+                    ym := Text {
+                        visible: false;
+                        text: App.now-album != "" && App.now-year != "" ? " · " + App.now-year : "";
+                        font-size: Theme.t-caption;
+                        font-weight: 700;
+                    }
+                    am := Text {
+                        visible: false;
+                        text: App.now-album;
+                        font-size: Theme.t-caption;
+                        font-weight: 700;
+                    }
+                    gm := Text {
+                        visible: false;
+                        text: App.now-genres != "" ? (App.now-album != "" ? " · " : "") + App.now-genres : "";
+                        font-size: Theme.t-caption;
+                        font-weight: 700;
+                    }
+                    hta := TouchArea {
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.up && self.mouse-y - self.pressed-y > 60px {
+                                root.close();
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        // "Playing", with where the song comes from, its sound and YouTube's AI
+                        // label beside it
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            if App.now-src != "" && !App.lyrics-mode: SrcBadge {
+                                y: (parent.height - self.height) / 2;
+                                text: App.now-src;
+                            }
+                            Text {
+                                text: App.lyrics-mode ? @tr("Lyrics") : @tr("Playing");
+                                font-family: Theme.black;
+                                font-size: 13px;
+                                color: Theme.ink2;
+                                vertical-alignment: center;
+                            }
+                            if App.now-q != "" && !App.lyrics-mode: QBadge {
+                                y: (parent.height - self.height) / 2;
+                                text: App.now-q;
+                            }
+                            if App.now-ai && !App.lyrics-mode: AiBadge {
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+                        // the album, the year, the genres: those that are known
+                        // (each tapped: the album opened; albums of that year, of that genre)
+                        if App.now-album != "" || App.now-genres != "": Rectangle {
+                          height: 22px;
+                          clip: true;
+                          // (a line too long for its room goes slowly from end to end and back,
+                          // resting at each; one that fits stays in the middle)
+                          property <length> room: root.width - App.inset-left - App.inset-right - 2 * Theme.s2 - 4 * Theme.touch - 8px;
+                          property <length> all: am.preferred-width + ym.preferred-width + gm.preferred-width;
+                          property <length> over: max(0px, self.all - self.room);
+                          property <float> turn: self.over > 0 ? mod(animation-tick() / 1ms, 12000) / 12000 : 0;
+                          HorizontalLayout {
+                            x: parent.over > 0 ? -parent.over * clamp((1 - cos(parent.turn * 360deg)) * 0.7 - 0.2, 0, 1) : (parent.width - self.width) / 2;
+                            width: parent.all;
+                            alignment: start;
+                            spacing: 0px;
+                            height: 22px;
+                            if App.now-album != "": Rectangle {
+                                width: am.preferred-width;
+                                al := Text {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: App.now-album;
+                                    font-size: Theme.t-caption;
+                                    font-weight: 700;
+                                    color: alta.pressed ? Theme.accent : Theme.ink2;
+                                    vertical-alignment: center;
+                                }
+                                alta := TouchArea {
+                                    clicked => { App.now-album-tap(); }
+                                }
+                            }
+                            if App.now-album != "" && App.now-year != "": Rectangle {
+                                width: yt.preferred-width;
+                                yt := Text {
+                                    height: parent.height;
+                                    text: " · " + App.now-year;
+                                    font-size: Theme.t-caption;
+                                    font-weight: 700;
+                                    color: yta.pressed ? Theme.accent : Theme.ink2;
+                                    vertical-alignment: center;
+                                }
+                                yta := TouchArea {
+                                    clicked => { App.explore((App.now-genre-list.length > 0 ? "genre:" + App.now-genre-list[0] + " " : "") + "year:" + App.now-year); }
+                                }
+                            }
+                            for g[i] in App.now-genre-list: Rectangle {
+                                width: gt.preferred-width;
+                                gt := Text {
+                                    height: parent.height;
+                                    text: (i > 0 ? ", " : App.now-album != "" ? " · " : "") + g;
+                                    font-size: Theme.t-caption;
+                                    font-weight: 700;
+                                    color: gta.pressed ? Theme.accent : Theme.ink2;
+                                    vertical-alignment: center;
+                                }
+                                gta := TouchArea {
+                                    clicked => { App.explore("genre:" + g); }
+                                }
+                            }
+                        }
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "share";
+                    clicked => { App.share-now(); }
+                }
+                IconButton {
+                    icon: "more";
+                    clicked => { App.player-menu(); }
+                }
+            }
+            // the cover (or the lyrics) and the words beside it on a wide screen, under it on a phone
+            if !root.wide: VerticalLayout {
+                vertical-stretch: 1;
+                spacing: Theme.s4;
+                Rectangle {
+                    vertical-stretch: 1;
+                    min-height: 120px;
+                    if App.lyrics-mode: LyricsView {
+                        close => { App.lyrics-mode = false; }
+                    }
+                    if !App.lyrics-mode: Rectangle {
+                        property <length> side: min(self.width - 2 * Theme.s4, self.height - Theme.s4);
+                        Photo {
+                            x: (parent.width - self.width) / 2 + root.swipe;
+                            y: (parent.height - self.height) / 2;
+                            width: parent.side;
+                            height: parent.side;
+                            pad: 6px;
+                            opacity: 1 - min(0.6, abs(root.swipe) / 400px);
+                            source: App.cover;
+                            has-image: App.has-cover;
+                            animate x { duration: 160ms; easing: ease-out; }
+                        }
+                        // (only over the cover: a swipe in from the screen's edge is Android's Back)
+                        cta := TouchArea {
+                            x: (parent.width - parent.side) / 2;
+                            width: parent.side;
+                            clicked => { App.lyrics-mode = true; }
+                            moved => {
+                                root.swipe = abs(self.mouse-x - self.pressed-x) > 12px ? self.mouse-x - self.pressed-x : 0px;
+                            }
+                            pointer-event(e) => {
+                                if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                                    root.swipe = 0px;
+                                }
+                                if e.kind == PointerEventKind.up {
+                                    if self.mouse-x - self.pressed-x > 80px {
+                                        App.prev();
+                                    } else if self.pressed-x - self.mouse-x > 80px {
+                                        App.next();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // the title, who, and the photo's credit
+                VerticalLayout {
+                    padding-left: Theme.s4;
+                    padding-right: Theme.s4;
+                    spacing: 2px;
+                    Text {
+                        text: App.active ? App.now-title : @tr("Nothing yet");
+                        font-family: Theme.black;
+                        font-size: 22px;
+                        color: Theme.ink1;
+                        overflow: elide;
+                        horizontal-alignment: center;
+                    }
+                    // each artist by itself: tapped, their page
+                    Rectangle {
+                        height: 28px;
+                        clip: true;
+                        HorizontalLayout {
+                            alignment: center;
+                            for name[i] in App.now-artists: HorizontalLayout {
+                                one := TouchArea {
+                                    width: who.preferred-width;
+                                    clicked => { App.go-artist-at(i); }
+                                    who := Text {
+                                        text: name;
+                                        font-size: Theme.t-title;
+                                        font-weight: 600;
+                                        color: one.pressed ? Theme.accent : Theme.ink;
+                                        vertical-alignment: center;
+                                        height: parent.height;
+                                    }
+                                }
+                                Text {
+                                    text: App.now-artist-seps[i];
+                                    font-size: Theme.t-title;
+                                    font-weight: 600;
+                                    color: Theme.ink2;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    if App.lyric-now != "" && !App.lyrics-mode: Text {
+                        text: App.lyric-now;
+                        font-size: 13px;
+                        color: Theme.ink2;
+                        overflow: elide;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+            if root.wide: HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: Theme.s6;
+                padding-left: Theme.s4;
+                padding-right: Theme.s6;
+                Rectangle {
+                    width: min(root.height - App.inset-top - App.inset-bottom - 90px, root.width * 0.45);
+                    if App.lyrics-mode: LyricsView {
+                        close => { App.lyrics-mode = false; }
+                    }
+                    if !App.lyrics-mode: Photo {
+                        x: root.swipe;
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width;
+                        height: parent.width;
+                        pad: 6px;
+                        source: App.cover;
+                        has-image: App.has-cover;
+                        animate x { duration: 160ms; easing: ease-out; }
+                        cta2 := TouchArea {
+                            clicked => { App.lyrics-mode = true; }
+                            moved => {
+                                root.swipe = abs(self.mouse-x - self.pressed-x) > 12px ? self.mouse-x - self.pressed-x : 0px;
+                            }
+                            pointer-event(e) => {
+                                if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                                    root.swipe = 0px;
+                                }
+                                if e.kind == PointerEventKind.up {
+                                    if self.mouse-x - self.pressed-x > 80px {
+                                        App.prev();
+                                    } else if self.pressed-x - self.mouse-x > 80px {
+                                        App.next();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: Theme.s2;
+                    Text {
+                        text: App.active ? App.now-title : @tr("Nothing yet");
+                        font-family: Theme.black;
+                        font-size: 26px;
+                        color: Theme.ink1;
+                        wrap: word-wrap;
+                        overflow: elide;
+                        max-height: 72px;
+                    }
+                    wta := TouchArea {
+                        height: 30px;
+                        clicked => { App.go-artist(); }
+                        Text {
+                            width: parent.width;
+                            text: App.now-artist;
+                            font-size: 17px;
+                            font-weight: 600;
+                            color: wta.pressed ? Theme.accent : Theme.ink;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if App.cover-credit != "": Caption {
+                        text: @tr("Photo: ") + App.cover-credit;
+                        weight: 600;
+                        color: Theme.ink2;
+                    }
+                    Rectangle { height: Theme.s4; }
+                    if !App.live: Waveform {
+                        wave: App.wave;
+                        progress: App.duration > 0 ? App.position / App.duration : 0;
+                        seek(f) => { App.seek(f); }
+                    }
+                    if !App.live: HorizontalLayout {
+                        Text { text: App.pos-text; font-size: Theme.t-caption; font-weight: 700; color: Theme.ink2; }
+                        Text { text: App.left-text; font-size: Theme.t-caption; color: Theme.ink2; horizontal-alignment: center; }
+                        Text { text: App.dur-text; font-size: Theme.t-caption; font-weight: 700; color: Theme.ink2; horizontal-alignment: right; }
+                    }
+                    Controls { }
+                    Actions { }
+                    if App.milk-live && App.milk-name != "" && App.colours != 3 && App.playing: PresetLine { }
+                }
+            }
+            if !root.wide: VerticalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-top: Theme.s2;
+                spacing: 0px;
+                if !App.live: Waveform {
+                    wave: App.wave;
+                    progress: App.duration > 0 ? App.position / App.duration : 0;
+                    seek(f) => { App.seek(f); }
+                }
+                if !App.live: HorizontalLayout {
+                    height: 20px;
+                    Text { text: App.pos-text; font-size: Theme.t-caption; font-weight: 700; color: Theme.ink2; }
+                    Text { text: App.left-text; font-size: Theme.t-caption; color: Theme.ink2; horizontal-alignment: center; }
+                    Text { text: App.dur-text; font-size: Theme.t-caption; font-weight: 700; color: Theme.ink2; horizontal-alignment: right; }
+                }
+                if App.live: HorizontalLayout {
+                    height: 48px;
+                    alignment: center;
+                    spacing: Theme.s3;
+                    Caption {
+                        text: @tr("On air");
+                        align: center;
+                    }
+                    // what the station plays now, looked for on Search
+                    if App.on-air: Pill {
+                        y: (parent.height - self.height) / 2;
+                        icon: "search";
+                        text: @tr("Search");
+                        clicked => { App.go-artist(); }
+                    }
+                }
+                Controls { }
+                Actions { }
+                if App.milk-live && App.milk-name != "" && App.colours != 3 && App.playing: PresetLine { }
+            }
+        }
+    }
+    // with a Winamp skin on: Winamp's window instead
+    if App.skin-on: SkinPlayer {
+        close => { root.close(); }
+    }
+    // the queue, up from the bottom
+    if App.queue-open: Rectangle {
+        background: Theme.scrim;
+        TouchArea {
+            clicked => { App.queue-open = false; }
+        }
+    }
+    QueueSheet {
+        x: 0;
+        width: parent.width;
+        height: parent.height * 0.78;
+        y: App.queue-open ? parent.height - self.height : parent.height + 20px;
+        animate y { duration: 260ms; easing: ease-out; }
+        visible: self.y < parent.height;
+        close => { App.queue-open = false; }
+    }
+}

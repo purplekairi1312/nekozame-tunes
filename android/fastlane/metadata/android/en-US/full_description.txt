@@ -1,0 +1,30 @@
+A music player written in Rust, for streaming and for your own files, that brings your music together in one place, with glass pages over a hand-made picture of a street at night, or over a picture of your own.
+
+Where the music comes from (you pick which):
+- YouTube Music, with or without your account (with it: your likes and playlists, and, if you switch it on, your plays in its history)
+- Music files on the phone
+- Your own Subsonic or Jellyfin server
+- Bandcamp and SoundCloud, and your Bandcamp purchases
+- Internet radio and podcasts
+
+What it does:
+- Home: songs for you and new releases, from the artists you pick and what you play, with MusicBrainz and ListenBrainz data; with your account, YouTube Music's own picks for you too
+- Artist and album pages, a library with filters, long-press anything for more
+- A full player with the song's waveform as the seek bar, swipe for next, lyrics and the queue inside it
+- Sleep timer, playback speed, even loudness between songs, crossfade or exact gapless
+- Its own sound engine: 32-bit float at the song's own sample rate, a 10-band equalizer, mono and balance
+- Headphone correction with AutoEq's settings for your model, surround on headphones, and reverbs: the PlayStation's own, or places like a cave or a stone corridor
+- ListenBrainz, Libre.fm and Last.fm
+- Music files' details and cover set right from MusicBrainz, in the app only or written into the file
+- Stretch: a song slowed to many times its length without changing its pitch (Paulstretch)
+- MilkDrop as a visualizer behind the pages or in the player, with presets you can browse, search and keep, and a setting that reduces flashing
+- Classic Winamp skins (.wsz): the player becomes Winamp's windows and the whole app takes the skin's colours; skins can be fetched from the Winamp Skin Museum
+- Your listening: top artists, songs and albums, counted on the phone only
+- A home screen widget, and the usual controls on the lock screen and in notifications
+- Synced lyrics (lrclib.net), covers and proper names (MusicBrainz)
+- Downloads with tags and covers, and your Bandcamp purchases as bought
+- Light and dark themes, colours from the cover or from the phone, inverted colours and colour-blind palettes; phones and tablets
+
+No ads and no tracking. Passwords stay in Android's keystore.
+
+Note: YouTube Music and SoundCloud are services that aren't free software, and the icon and the background picture are under CC BY-NC-SA 4.0. The code is GPL-3.0-or-later.

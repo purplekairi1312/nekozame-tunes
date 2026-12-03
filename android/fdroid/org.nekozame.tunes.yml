@@ -1,0 +1,40 @@
+# The app's F-Droid recipe: as sent to fdroiddata (metadata/org.nekozame.tunes.yml), and the
+# app's page in nekozame's own F-Droid repo (auto-release.sh). F-Droid finds new versions by
+# their tags.
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AuthorName: purplekairi1312
+SourceCode: https://git.sr.ht/~purplekairi1312/nekozame-tunes
+IssueTracker: https://github.com/purplekairi1312/nekozame-tunes/issues
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: Plays from YouTube Music, YouTube and SoundCloud, and asks Deezer for release dates, which aren't free services.
+  NonFreeAssets:
+    en-US: The icon and the background picture are CC BY-NC-SA 4.0.
+
+RepoType: git
+Repo: https://github.com/purplekairi1312/nekozame-tunes.git
+
+Builds:
+  - versionName: 1.0.0-beta.2
+    versionCode: 3
+    commit: android-v1.0.0-beta.2
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y generate-ninja ninja-build python3 git
+    srclibs:
+      - rustup@1.28.2
+    output: build/outputs/apk/release/app-release-unsigned.apk
+    build:
+      - $$rustup$$/rustup-init.sh -y --default-toolchain 1.100.0 --profile minimal --target aarch64-linux-android
+      - source $HOME/.cargo/env
+      - cd ../.. && ABI=arm64-v8a RELEASE=1 ANDROID_NDK_HOME=$$NDK$$ ./android/build.sh
+    ndk: 30.0.16248370
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^android-v
+CurrentVersion: 1.0.0-beta.2
+CurrentVersionCode: 3

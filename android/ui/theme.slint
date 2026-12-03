@@ -1,0 +1,183 @@
+// The look: purplekairi1312's picture of a street at night behind everything, dark glass over
+// it, and its own colours (indigo, teal, violet, sand) for the rest; Nekozame Black headings.
+// One set of design tokens for every screen: spacing, radii, one hairline, three text sizes.
+
+import "../fonts/black.otf";
+import "../fonts/bold.otf";
+import "../fonts/regular.otf";
+
+export global Theme {
+    // the accents turn a little toward each cover's (motion.rs)
+    in-out property <color> pink: #8fd3cf;
+    in-out property <color> soft: #b5e3df;
+    in-out property <color> lilac: #9a94d0;
+    in-out property <color> butter: #d9d3c0;
+    in-out property <bool> dark;
+    // colours for colour-blind people: 0 the usual, 1 red-green (blue and orange), 2 blue-yellow,
+    // 3 high contrast
+    in-out property <int> colours;
+    // every colour of the app's own turned to its negative (the covers and photos stay as they
+    // are)
+    in-out property <bool> inverted;
+    // the phone's own colours (Android 12+, from the wallpaper) instead of nekozame's: fill
+    // (dark, light), accent (dark, light), paper (dark, light), ink (dark, light), ink2 (dark,
+    // light), headings (dark, light), on the fill
+    in-out property <bool> material;
+    in-out property <[color]> m: [];
+    property <bool> mat: material && m.length >= 13 && colours == 0 && !inverted;
+    // a Winamp skin on (skin.rs): every colour is the skin's, given here
+    in-out property <bool> skinned;
+    in-out property <bool> k-dark;
+    in-out property <color> k-fill;
+    in-out property <color> k-paper;
+    in-out property <color> k-ink;
+    in-out property <color> k-ink1;
+    in-out property <color> k-ink2;
+    in-out property <color> k-accent;
+    in-out property <color> k-on-pink;
+    in-out property <color> k-press;
+    in-out property <color> k-frame;
+    in-out property <color> k-hair;
+    in-out property <color> k-glass;
+    in-out property <color> k-glass-strong;
+    in-out property <color> k-sheet;
+    in-out property <color> k-spine;
+    in-out property <color> k-spine-text;
+    in-out property <color> k-placeholder;
+    // the fill of what's on, pressed or to press (the pink, or the colour-blind ones)
+    out property <color> fill: skinned ? k-fill : (mat ? (dark ? m[0] : m[1]) : inverted ? (colours == 1 ? (dark ? #833d0a : #562700) : colours == 2 ? (dark ? #006575 : #004b57) : colours == 3 ? (dark ? #00702f : #009040) : #003f1a) : (colours == 1 ? (dark ? #7cc2f5 : #a9d8ff) : colours == 2 ? (dark ? #ff9a8a : #ffb4a8) : colours == 3 ? (dark ? #ff8fd0 : #ff6fbf) : pink));
+
+    // the gradient's other two colours (water.rs; the first is the fill, over the paper)
+    // (a Winamp skin or a theme kept: what stands out in it, and its spine's colour)
+    out property <color> grad-b: skinned ? k-accent : mat ? (dark ? m[2] : m[3]) : lilac;
+    out property <color> grad-c: skinned ? k-spine : mat ? (dark ? m[10] : m[11]) : butter;
+
+    // paper and inks: ink for text, ink1 for headings, ink2 for quieter text
+    out property <color> paper: skinned ? k-paper : (mat ? (dark ? m[4] : m[5]) : inverted ? (dark ? #d4dbbf : #000904) : (dark ? #181838 : #fff6fb));
+    out property <color> ink: skinned ? k-ink : (mat ? (dark ? m[6] : m[7]) : inverted ? (colours == 3 ? (dark ? #000000 : #ffffff) : dark ? #001c0c : #c2cbaf) : (colours == 3 ? (dark ? #ffffff : #000000) : dark ? #e8e4d8 : #3d3450));
+    out property <color> ink1: skinned ? k-ink1 : (mat ? (dark ? m[10] : m[11]) : inverted ? (colours == 3 ? (dark ? #000000 : #ffffff) : colours == 1 ? (dark ? #00308f : #c2cbaf) : dark ? #000e4f : #b0c091) : (colours == 3 ? (dark ? #ffffff : #000000) : colours == 1 ? (dark ? #ffcf70 : #3d3450) : dark ? #d9d3c0 : #4f3f6e));
+    out property <color> ink2: skinned ? k-ink2 : (mat ? (dark ? m[8] : m[9]) : inverted ? (colours == 3 ? (dark ? #171717 : #d5d5d5) : dark ? #394723 : #8a9970) : (colours == 3 ? (dark ? #e8e8e8 : #2a2a2a) : dark ? #9a9cb8 : #75668f));
+    // the strong accent, readable on paper (pink is too pale for text on the light theme)
+    out property <color> accent: skinned ? k-accent : (mat ? (dark ? m[2] : m[3]) : inverted ? (colours == 1 ? (dark ? #733700 : #ffa561) : colours == 2 ? (dark ? #006575 : #4cd9e1) : colours == 3 ? (dark ? #00702f : #74ffa2) : dark ? #003f1a : #4fbf75) : (colours == 1 ? (dark ? #8cc8ff : #005a9e) : colours == 2 ? (dark ? #ff9a8a : #b3261e) : colours == 3 ? (dark ? #ff8fd0 : #8b005d) : dark ? pink : #b0408a));
+    // what's printed on the pink
+    out property <color> on-pink: skinned ? k-on-pink : (mat ? m[12] : inverted ? (#c2cbaf) : (#3d3450));
+    out property <color> press: skinned ? k-press : (inverted ? (dark ? #0000001f : #b0c0911a) : (dark ? #ffffff1f : #4f3f6e1a));
+    out property <color> frame: skinned ? k-frame : (inverted ? (dark ? #0b1300 : #000000) : (dark ? #f4ecff : #ffffff));
+    out property <color> hair: skinned ? k-hair : (inverted ? (dark ? #00000026 : #b0c09124) : (dark ? #ffffff26 : #4f3f6e24));
+    // glass over the water: pages, the mini player, sheets
+    // how solid the glass is (Settings, Transparency)
+    in-out property <float> glass-alpha: 0.65;
+    out property <color> glass: skinned ? k-glass.with-alpha(colours == 3 ? 0.97 : glass-alpha) : ((mat ? (dark ? m[4] : m[5]) : inverted ? (dark ? #e4e9cf : #020600) : (dark ? #0a0a20 : #fdf9ff)).with-alpha(colours == 3 ? 0.97 : dark && !mat && !inverted ? glass-alpha * 0.6 : glass-alpha));
+    out property <color> glass-strong: skinned ? k-glass-strong : (mat ? (dark ? m[4] : m[5]).with-alpha(0.95) : inverted ? (dark ? #dfe5c8f2 : #000500F2) : (dark ? #10102af2 : #fffaffF2));
+    out property <color> sheet: skinned ? k-sheet : (mat ? (dark ? m[4] : m[5]) : inverted ? (dark ? #dbe2c5 : #000703) : (dark ? #14142e : #fff8fc));
+    out property <color> scrim: #1a142b8c;
+    out property <color> spine: skinned ? k-spine : (inverted ? (dark ? #d5dcc7 : #bcc5aa) : (dark ? #0c0c24 : #433a55));
+    out property <color> spine-text: skinned ? k-spine-text : (inverted ? (dark ? fill : #000000) : (dark ? fill : #ffffff));
+    out property <color> placeholder: skinned ? k-placeholder : (inverted ? (dark ? #c2cba9 : #172310) : (dark ? #3d3456 : #e8dcef));
+
+    out property <string> black: "Nekozame Black";
+    out property <string> bold: "Nekozame Bold";
+    out property <string> regular: "Nekozame Regular";
+
+    // spacing
+    out property <length> s1: 4px;
+    out property <length> s2: 8px;
+    out property <length> s3: 12px;
+    out property <length> s4: 16px;
+    out property <length> s6: 24px;
+    // radii: small things (covers, chips' corners), cards, sheets
+    out property <length> r-sm: 6px;
+    out property <length> r-md: 12px;
+    out property <length> r-lg: 24px;
+    // the one border weight (photo frames, outlined chips)
+    out property <length> line: 1px;
+    // text: page heading, section title, title, body, caption
+    out property <length> t-page: 30px;
+    out property <length> t-section: 19px;
+    out property <length> t-title: 15px;
+    out property <length> t-body: 14px;
+    out property <length> t-caption: 12px;
+    // the finger's room
+    out property <length> touch: 48px;
+}
+
+// Material Symbols (Apache-2.0, ui/icons/CREDITS.md), by name
+export global Ic {
+    public pure function get(n: string) -> image {
+        if n == "home" { return @image-url("icons/home.svg"); }
+        if n == "home-fill" { return @image-url("icons/home-fill.svg"); }
+        if n == "search" { return @image-url("icons/search.svg"); }
+        if n == "library" { return @image-url("icons/library_music.svg"); }
+        if n == "library-fill" { return @image-url("icons/library_music-fill.svg"); }
+        if n == "radio" { return @image-url("icons/radio.svg"); }
+        if n == "radio-fill" { return @image-url("icons/radio-fill.svg"); }
+        if n == "settings" { return @image-url("icons/settings.svg"); }
+        if n == "settings-fill" { return @image-url("icons/settings-fill.svg"); }
+        if n == "play" { return @image-url("icons/play_arrow-fill.svg"); }
+        if n == "pause" { return @image-url("icons/pause-fill.svg"); }
+        if n == "next" { return @image-url("icons/skip_next-fill.svg"); }
+        if n == "prev" { return @image-url("icons/skip_previous-fill.svg"); }
+        if n == "heart" { return @image-url("icons/favorite.svg"); }
+        if n == "heart-fill" { return @image-url("icons/favorite-fill.svg"); }
+        if n == "broken" { return @image-url("icons/heart_broken.svg"); }
+        if n == "broken-fill" { return @image-url("icons/heart_broken-fill.svg"); }
+        if n == "repeat" { return @image-url("icons/repeat.svg"); }
+        if n == "repeat-one" { return @image-url("icons/repeat_one.svg"); }
+        if n == "shuffle" { return @image-url("icons/shuffle.svg"); }
+        if n == "queue" { return @image-url("icons/queue_music.svg"); }
+        if n == "lyrics" { return @image-url("icons/lyrics.svg"); }
+        if n == "more" { return @image-url("icons/more_vert.svg"); }
+        if n == "down" { return @image-url("icons/keyboard_arrow_down.svg"); }
+        if n == "forward" { return @image-url("icons/arrow_forward.svg"); }
+        if n == "back" { return @image-url("icons/arrow_back.svg"); }
+        if n == "playlist-add" { return @image-url("icons/playlist_add.svg"); }
+        if n == "playlist-play" { return @image-url("icons/playlist_play.svg"); }
+        if n == "play-next" { return @image-url("icons/queue_play_next.svg"); }
+        if n == "add-queue" { return @image-url("icons/add_to_queue.svg"); }
+        if n == "person" { return @image-url("icons/person.svg"); }
+        if n == "album" { return @image-url("icons/album.svg"); }
+        if n == "download" { return @image-url("icons/download.svg"); }
+        if n == "downloaded" { return @image-url("icons/download_done.svg"); }
+        if n == "share" { return @image-url("icons/share.svg"); }
+        if n == "sleep" { return @image-url("icons/bedtime.svg"); }
+        if n == "speed" { return @image-url("icons/speed.svg"); }
+        if n == "eq" { return @image-url("icons/equalizer.svg"); }
+        if n == "wave" { return @image-url("icons/graphic_eq.svg"); }
+        if n == "close" { return @image-url("icons/close.svg"); }
+        if n == "check" { return @image-url("icons/check.svg"); }
+        if n == "sort" { return @image-url("icons/sort.svg"); }
+        if n == "note" { return @image-url("icons/music_note.svg"); }
+        if n == "delete" { return @image-url("icons/delete.svg"); }
+        if n == "timer" { return @image-url("icons/timer.svg"); }
+        if n == "offline" { return @image-url("icons/wifi_off.svg"); }
+        if n == "error" { return @image-url("icons/error.svg"); }
+        if n == "logout" { return @image-url("icons/logout.svg"); }
+        if n == "upload" { return @image-url("icons/upload.svg"); }
+        if n == "add" { return @image-url("icons/add.svg"); }
+        if n == "podcast" { return @image-url("icons/podcasts.svg"); }
+        if n == "folder" { return @image-url("icons/folder.svg"); }
+        // where a song comes from: the services' own marks (Simple Icons)
+        if n == "src-ytm" { return @image-url("icons/brand_youtubemusic.svg"); }
+        if n == "src-lastfm" { return @image-url("icons/brand_lastfm.svg"); }
+        if n == "src-listenbrainz" { return @image-url("icons/brand_listenbrainz.svg"); }
+        if n == "src-yt" { return @image-url("icons/brand_youtube.svg"); }
+        if n == "src-bandcamp" { return @image-url("icons/brand_bandcamp.svg"); }
+        if n == "src-soundcloud" { return @image-url("icons/brand_soundcloud.svg"); }
+        if n == "src-jellyfin" { return @image-url("icons/brand_jellyfin.svg"); }
+        if n == "history" { return @image-url("icons/history.svg"); }
+        if n == "new" { return @image-url("icons/new_releases.svg"); }
+        if n == "dark" { return @image-url("icons/dark_mode.svg"); }
+        if n == "light" { return @image-url("icons/light_mode.svg"); }
+        if n == "tune" { return @image-url("icons/tune.svg"); }
+        if n == "palette" { return @image-url("icons/palette.svg"); }
+        if n == "contrast" { return @image-url("icons/contrast.svg"); }
+        if n == "refresh" { return @image-url("icons/refresh.svg"); }
+        if n == "cloud-off" { return @image-url("icons/cloud_off.svg"); }
+        if n == "person-fill" { return @image-url("icons/person-fill.svg"); }
+        if n == "forget" { return @image-url("icons/psychology_alt.svg"); }
+        if n == "restart" { return @image-url("icons/restart_alt.svg"); }
+        if n == "mic" { return @image-url("icons/mic.svg"); }
+        if n == "open" { return @image-url("icons/open_in_new.svg"); }
+        return @image-url("icons/music_note.svg");
+    }
+}

@@ -1,0 +1,9 @@
+- The Radio tab is always there: internet radio and podcasts are no longer sources to switch on
+- Logged in to YouTube Music: its picks for you show on Home straight away
+- A stretched song (Paulstretch) shows its real length
+- Logins are never copied into Android's backups
+- Search: a YouTube chip for plain YouTube videos; the chips are always shown
+- Color themes: a color picker, new themes, renaming
+- The AI music filter page is simpler
+- Podcasts: popular shows to start from; artist picker: genres to start from
+- Albums opened from a song can be saved

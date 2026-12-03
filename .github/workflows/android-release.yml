@@ -1,0 +1,43 @@
+name: android release
+
+# on a tag (android-v1.0.0...): the APK in the release. It isn't built here: the machine with
+# the signing key builds it and puts it in the F-Droid repo (android/auto-release.sh); this
+# waits for it there, checks who signed it, and attaches it
+on:
+  push:
+    tags: ["android-v*"]
+
+permissions:
+  contents: write
+
+env:
+  REPO: https://purplekairi1312.github.io/fdroid/repo
+  CERT: 0986cfcd0b4102d618c101de8beb6bca351441aadb3f807dcb1d67b83d6c248d
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: The APK
+        run: |
+          code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' android/app/build.gradle.kts)
+          version=${GITHUB_REF_NAME#android-v}
+          apk=nekozame-tunes-$version.apk
+          # up to two hours: the build, then the pages
+          for i in $(seq 1 120); do
+            curl -fsSL -o "$apk" "$REPO/org.nekozame.tunes_$code.apk" && break
+            sleep 60
+          done
+          test -s "$apk"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
+          cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$cert" = "$CERT"
+          echo "apk=$apk" >> "$GITHUB_ENV"
+          echo "notes=android/fastlane/metadata/android/en-US/changelogs/$code.txt" >> "$GITHUB_ENV"
+          echo "title=nekozame Tunes $version" >> "$GITHUB_ENV"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$apk" --title "$title" --notes-file "$notes"

@@ -1,0 +1,31 @@
+[workspace]
+members = ["core", "android"]
+# the Android app builds with cargo-ndk (android/build.sh), not with the rest
+default-members = ["core"]
+resolver = "3"
+
+[workspace.package]
+version = "1.0.0"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/purplekairi1312/nekozame-tunes"
+edition = "2024"
+
+[profile.release]
+strip = true
+lto = true
+
+# the Android app: thin LTO (LLVM crashes in a fat one on its screens' big generated code)
+[profile.android]
+inherits = "release"
+lto = "thin"
+# the same bytes from the same source (F-Droid builds it again to check): no symbols with
+# build paths in them
+strip = "symbols"
+
+# Slint's Android backend with Enter fixed for one-line fields on keyboards that send it as text
+# (android/patches/i-slint-backend-android-activity/README-nekozame.md)
+[patch.crates-io]
+i-slint-backend-android-activity = { path = "android/patches/i-slint-backend-android-activity" }
+i-slint-renderer-skia = { path = "android/patches/i-slint-renderer-skia" }
+# (and its core: a one-way Flickable takes only drags going its way; android/patches/i-slint-core/README-nekozame.md)
+i-slint-core = { path = "android/patches/i-slint-core" }

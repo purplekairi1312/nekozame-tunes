@@ -1,0 +1,20 @@
+[package]
+name = "nekozame-tunes-core"
+description = "nekozame-tunes' insides, without a screen: tracks, playlists, history, MusicBrainz, lyrics, YouTube Music search, scrobbling"
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+edition.workspace = true
+
+[features]
+# the optional YouTube account (your YouTube Music library: playlists, saving, likes)
+account = ["dep:sha1_smol"]
+
+[dependencies]
+md5 = "0.8"
+roxmltree = "0.21"
+sha1_smol = { version = "1.0", optional = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.1"
+ureq = { version = "3.5.2", features = ["json"] }
