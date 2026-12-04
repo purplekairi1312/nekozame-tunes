@@ -22,9 +22,14 @@ pub fn picture(url: &str) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     let img = match std::fs::read(&file).ok().and_then(|b| image::load_from_memory(&b).ok()) {
         Some(i) => i,
         None => {
-            let mut r = ureq::get(url).header("User-Agent", "nekozame-tunes/1.0").call().ok()?;
-            let bytes = r.body_mut().with_config().limit(8 << 20).read_to_vec().ok()?;
-            let i = image::load_from_memory(&bytes).ok()?;
+            // (Bandcamp's covers come 1200 pixels across: its 210-pixel one for a small picture)
+            let small = if url.contains("bcbits.com/img/") { url.replace("_10.jpg", "_9.jpg") } else { url.to_string() };
+            let get = |u: &str| -> Option<image::DynamicImage> {
+                let mut r = ureq::get(u).header("User-Agent", "nekozame-tunes/1.0").call().ok()?;
+                let bytes = r.body_mut().with_config().limit(8 << 20).read_to_vec().ok()?;
+                image::load_from_memory(&bytes).ok()
+            };
+            let i = get(&small).or_else(|| (small != url).then(|| get(url)).flatten())?;
             let i = if i.width() > 200 { i.resize(200, 200, image::imageops::FilterType::Triangle) } else { i };
             let _ = std::fs::create_dir_all(&dir);
             let _ = i.save(&file);

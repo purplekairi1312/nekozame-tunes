@@ -1,0 +1,3 @@
+- The visualizer no longer stops when the background's own animation is off; that switch ("Moving gradient") now shows only with the Gradient background
+- Bandcamp: covers load much faster, and your collection and wishlist are kept for ten minutes instead of being read again on every search
+- Bandcamp purchases: choose the format when downloading (FLAC, MP3 320, MP3 V0, AAC, Ogg Vorbis, ALAC, WAV, AIFF)

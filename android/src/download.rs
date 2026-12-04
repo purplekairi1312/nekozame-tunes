@@ -185,7 +185,14 @@ pub fn purchase(fan: &Fan, key: &str, format: &str) -> Result<usize, String> {
             n += 1;
         }
     } else {
-        let path = dir.join(format!("{}.{format}", clean(&it.title)));
+        let ext = match format {
+            "mp3-320" | "mp3-v0" => "mp3",
+            "aac-hi" | "alac" => "m4a",
+            "vorbis" => "ogg",
+            "aiff-lossless" => "aiff",
+            f => f,
+        };
+        let path = dir.join(format!("{}.{ext}", clean(&it.title)));
         std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
         crate::java::scan(&path.display().to_string());
         n = 1;

@@ -12,6 +12,10 @@ fn bigger(url: &str) -> String {
     {
         return format!("{}=w544-h544-l90-rj", &url[..i]);
     }
+    // (Bandcamp's: 700 pixels across is plenty for the player, and far quicker than 1200)
+    if url.contains("bcbits.com/img/") {
+        return url.replace("_10.jpg", "_16.jpg");
+    }
     url.replace("/front-250", "/front-500")
 }
 

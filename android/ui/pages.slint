@@ -1059,9 +1059,10 @@ export component SettingsPage inherits Rectangle {
                         clicked => { App.set-motion(i); }
                     }
                 }
-                SettingRow {
+                // (only the gradient moves by itself: with a picture there's nothing to switch)
+                if App.behind == 1: SettingRow {
                     icon: "pause";
-                    title: @tr("Background animation");
+                    title: @tr("Moving gradient");
                     dimmed: App.colours == 3;
                     tapped => { App.set-still(!App.still); }
                     Switch {

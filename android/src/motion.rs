@@ -68,8 +68,11 @@ fn apply(ui: &AppWindow) {
             if VISIBLE.load(Ordering::Relaxed) {
                 crate::skin::tick(&ui);
             }
-            if !VISIBLE.load(Ordering::Relaxed) || STILL.with(|s| s.get()) || SAVER.with(|s| s.get()) {
-                // nothing moves (Still, the battery saver): no MilkDrop either, so the picture
+            // (the background's own animation off stops the picture's moving, not the
+            // visualizer: that has a switch of its own)
+            let still = STILL.with(|s| s.get());
+            if !VISIBLE.load(Ordering::Relaxed) || SAVER.with(|s| s.get()) {
+                // nothing moves (the battery saver): no MilkDrop either, so the picture
                 // stays where it is
                 if VISIBLE.load(Ordering::Relaxed) && crate::water::MILK_MIX.with(|m| m.replace(0.0)) > 0.0 {
                     ui.global::<App>().set_milk_live(false);
@@ -96,14 +99,17 @@ fn apply(ui: &AppWindow) {
                 app.set_milk_live(live);
             }
             // high contrast: solid pages, so the water stops too once MilkDrop is gone
-            if app.get_colours() == 3 && now == 0.0 && was == 0.0 {
+            // (and the background's animation off: nothing to draw without the visualizer)
+            if (app.get_colours() == 3 || still) && now == 0.0 && was == 0.0 {
                 last = Instant::now();
                 return;
             }
             // 30 frames a second (the water's clock going on under MilkDrop too)
             if dt >= 0.032 {
                 last = Instant::now();
-                crate::water::CLOCK.with(|c| c.set(c.get() + dt));
+                if !still {
+                    crate::water::CLOCK.with(|c| c.set(c.get() + dt));
+                }
                 ui.window().request_redraw();
             }
         });

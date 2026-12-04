@@ -24,6 +24,9 @@ pub struct Item {
     pub download: Option<String>,
 }
 
+/// how long a reading of the collection or the wishlist is kept
+const KEPT: std::time::Duration = std::time::Duration::from_secs(600);
+
 pub struct Fan {
     cookie: String,
     pub id: u64,
@@ -33,6 +36,10 @@ pub struct Fan {
     /// the bought albums' songs, by item
     lists: Mutex<HashMap<String, Vec<Track>>>,
     items: Mutex<Vec<Item>>,
+    /// when the collection and the wishlist were last read (kept ten minutes: reading them
+    /// is every page of them, slow on a big collection)
+    read: Mutex<Option<std::time::Instant>>,
+    wished: Mutex<Option<(std::time::Instant, Vec<Item>)>>,
 }
 
 /// the bandcamp.com cookies in cookies.txt text, as a Cookie header
@@ -97,7 +104,7 @@ impl Fan {
         if !cookie.contains("identity=") {
             return Err(crate::tr!("not logged in to Bandcamp in that browser").into());
         }
-        let mut fan = Fan { cookie, id: 0, name: String::new(), streams: Mutex::default(), lists: Mutex::default(), items: Mutex::default() };
+        let mut fan = Fan { cookie, id: 0, name: String::new(), streams: Mutex::default(), lists: Mutex::default(), items: Mutex::default(), read: Mutex::default(), wished: Mutex::default() };
         let v = fan.get("https://bandcamp.com/api/fan/2/collection_summary")?;
         fan.id = v["fan_id"].as_u64().ok_or(crate::tr!("Bandcamp didn't say who you are: log in at bandcamp.com again"))?;
         fan.name = v["collection_summary"]["username"].as_str().unwrap_or("").to_string();
@@ -134,6 +141,14 @@ impl Fan {
 
     /// what you bought, newest first (and their songs, kept for playing)
     pub fn collection(&self) -> Result<Vec<Item>, String> {
+        if self.read.lock().unwrap().is_some_and(|at| at.elapsed() < KEPT) {
+            return Ok(self.items.lock().unwrap().clone());
+        }
+        self.read_collection()
+    }
+
+    /// the collection read from Bandcamp now, whatever is kept
+    pub fn read_collection(&self) -> Result<Vec<Item>, String> {
         let mut items = Vec::new();
         let mut lists = HashMap::new();
         let mut streams = HashMap::new();
@@ -154,14 +169,21 @@ impl Fan {
         *self.streams.lock().unwrap() = streams;
         *self.lists.lock().unwrap() = lists;
         *self.items.lock().unwrap() = items.clone();
+        *self.read.lock().unwrap() = Some(std::time::Instant::now());
         Ok(items)
     }
 
     pub fn wishlist(&self) -> Result<Vec<Item>, String> {
+        if let Some((at, items)) = self.wished.lock().unwrap().as_ref()
+            && at.elapsed() < KEPT
+        {
+            return Ok(items.clone());
+        }
         let mut items = Vec::new();
         for page in self.pages("wishlist_items")? {
             items.extend(page["items"].as_array().into_iter().flatten().filter_map(|v| item(v, &Value::Null)));
         }
+        *self.wished.lock().unwrap() = Some((std::time::Instant::now(), items.clone()));
         Ok(items)
     }
 
@@ -309,7 +331,12 @@ impl Source for Collection {
             self.0.collection().ok()?;
         }
         let url = self.0.streams.lock().unwrap().get(&key).and_then(|s| s.url.clone())?;
-        self.0.resolve(&url)
+        // (a kept address grown old: the collection read again, once)
+        self.0.resolve(&url).or_else(|| {
+            self.0.read_collection().ok()?;
+            let url = self.0.streams.lock().unwrap().get(&key).and_then(|s| s.url.clone())?;
+            self.0.resolve(&url)
+        })
     }
 }
 

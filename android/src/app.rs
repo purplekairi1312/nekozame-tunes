@@ -814,6 +814,8 @@ enum Target {
     Playing,
     /// a station (saved as one of yours or not)
     Station(Track),
+    /// a Bandcamp purchase about to be downloaded: which format (its key, name, artist, cover)
+    Formats(String, String, String, Option<String>),
 }
 
 enum Sleep {
@@ -1307,6 +1309,18 @@ fn rgb_hsv(c: [u8; 3]) -> (f32, f32, f32) {
     } / 6.0;
     (h, if max == 0.0 { 0.0 } else { d / max }, max)
 }
+
+/// the formats Bandcamp has a purchase in: its name for each, and ours
+const BOUGHT_FORMATS: [(&str, &str); 8] = [
+    ("flac", "FLAC"),
+    ("mp3-320", "MP3 320"),
+    ("mp3-v0", "MP3 V0"),
+    ("aac-hi", "AAC"),
+    ("vorbis", "Ogg Vorbis"),
+    ("alac", "ALAC"),
+    ("wav", "WAV"),
+    ("aiff-lossless", "AIFF"),
+];
 
 /// an album or playlist that can be kept in the library: one with an address of its own (not
 /// one still being looked for, a folder of the phone's, or a podcast, which is subscribed to)
@@ -2649,8 +2663,12 @@ impl State {
                     _ => String::new(),
                 };
                 if let Some(key) = url.strip_prefix("bcfan:").map(str::to_string) {
-                    self.say("Getting your purchase ready…");
-                    self.spawn(move || Msg::Downloaded(sources::fan().and_then(|f| crate::download::purchase(&f, &key, "flac")).map(|n| crate::i18n::tf("{} files", &[&n.to_string()]))));
+                    // (Bandcamp has every purchase in these: asked which, each time)
+                    let (title, by, cover) = match self.details.last().map(|d| &d.1) {
+                        Some(Detail::List { title, by, cover, .. }) => (title.clone(), by.clone(), cover.clone()),
+                        _ => Default::default(),
+                    };
+                    self.open_menu(Target::Formats(key, title, by, cover));
                     return;
                 }
                 let tracks = self.detail_songs();
@@ -6602,6 +6620,10 @@ impl State {
                 }
                 (t.title.clone(), t.artist.clone(), t.art.clone(), items)
             }
+            Target::Formats(_, title, _, cover) => {
+                let items = BOUGHT_FORMATS.iter().enumerate().map(|(i, (_, label))| item("download", label, 100 + i as i32)).collect();
+                (title.clone(), crate::i18n::t("Download as"), cover.clone(), items)
+            }
             Target::List(f) => {
                 let Found::List { title, by, url } = f else { return };
                 let mut items = vec![item("play", "Play", 14), item("play-next", "Play next", 1), item("add-queue", "Add to queue", 2)];
@@ -6779,6 +6801,11 @@ impl State {
                 if let Some(link) = list_link(&url) {
                     java::share(&list_words(&title, &by, &link));
                 }
+            }
+            (Target::Formats(key, ..), c) if (100..100 + BOUGHT_FORMATS.len() as i32).contains(&c) => {
+                let format = BOUGHT_FORMATS[(c - 100) as usize].0;
+                self.say("Getting your purchase ready…");
+                self.spawn(move || Msg::Downloaded(sources::fan().and_then(|f| crate::download::purchase(&f, &key, format)).map(|n| crate::i18n::tf("{} files", &[&n.to_string()]))));
             }
             (Target::List(f), 14) => {
                 self.pick(f);
