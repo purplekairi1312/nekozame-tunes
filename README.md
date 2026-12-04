@@ -26,7 +26,7 @@ A music player for Android, written in Rust: streaming and your own files in one
 
 All three are the same build, signed with the same key (SHA-256 `09:86:CF:CD:0B:41:02:D6:18:C1:01:DE:8B:EB:6B:CA:35:14:41:AA:DB:3F:80:7D:CB:1D:67:B8:3D:6C:24:8D`). Android 8 or newer.
 
-The source lives on [sourcehut](https://git.sr.ht/~purplekairi1312/nekozame-tunes). GitHub has a mirror of it. Both have the releases.
+The source lives on [sourcehut](https://git.sr.ht/~purplekairi1312/nekozame-tunes). [GitHub](https://github.com/purplekairi1312/nekozame-tunes) has a mirror of it. Both have the releases.
 
 ## What it does
 
