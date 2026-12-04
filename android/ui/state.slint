@@ -51,6 +51,7 @@ export struct Shelf {
 export struct ChipItem {
     label: string,
     code: int,
+    icon: string,
 }
 
 // an artist's face on "What do you like?"
@@ -305,6 +306,8 @@ export global App {
     in-out property <string> query;
     in property <int> kind;
     in property <[ChipItem]> chips;
+    // the places a search can be kept to (plain YouTube, Bandcamp, your servers, podcasts, files)
+    in property <[ChipItem]> places;
     in property <[Row]> results;
     in property <bool> busy;
     in property <string> status;

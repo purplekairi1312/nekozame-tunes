@@ -52,7 +52,7 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("Files", "Archivos", "Fitxers"),
     ("Bought", "Compras", "Compres"),
     ("Wishlist", "Lista de deseos", "Llista de desitjos"),
-    ("Played lately", "Escuchado recientemente", "Escoltat recentment"),
+    ("Played recently", "Escuchado recientemente", "Escoltat recentment"),
     ("Liked", "Canciones que te gustan", "Cançons que t'agraden"),
     ("Your albums", "Tus álbumes", "Els teus àlbums"),
     ("Nothing found", "No se ha encontrado nada", "No s'ha trobat res"),

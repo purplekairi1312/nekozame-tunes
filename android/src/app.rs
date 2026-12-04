@@ -682,7 +682,7 @@ struct State {
     menu_showing: u64,
     /// artists found by a search (Search's Artists)
     artists_found: Vec<crate::faces::Face>,
-    /// Search's "Played lately"
+    /// Search's "Played recently"
     played: Vec<Track>,
     /// the library: which songs, found how, shown now; your downloads
     lib_filter: i32,
@@ -1088,7 +1088,7 @@ pub enum Pic {
     Row(usize, u64, usize),
     /// a face on "What do you like?": its showing, its place
     Face(u64, usize),
-    /// Search's "Played lately": its place
+    /// Search's "Played recently": its place
     Played(usize),
     /// a podcast on the radio page
     Pod(usize),
@@ -1883,6 +1883,7 @@ impl State {
             app.set_podcast_on(podcasts);
         });
         let chips = self.chips();
+        let places = self.places();
         let (language, bg, still, theme) = (self.look.language, self.look.scene, self.look.still, self.look.theme);
         let calm = self.look.calm;
         let unknown_artists = self.look.unknown_artists;
@@ -1913,6 +1914,7 @@ impl State {
             app.set_choices(model(choices));
             app.set_kind(kind);
             app.set_chips(model(chips));
+            app.set_places(model(places));
             app.set_language(language);
             motion::set_background(&ui, bg, still);
             app.set_milk_calm(calm);
@@ -5471,33 +5473,40 @@ impl State {
         }
     }
 
-    /// the search's kinds, as chips: YouTube Music's, your servers', podcasts, your files
+    /// the search's kinds, as chips: everything at once, and YouTube Music's kinds
     fn chips(&self) -> Vec<ChipItem> {
         let mut out = Vec::new();
-        // every source at once, when there's more than one to look in
         if self.setup.on("youtube") {
-            out.push(ChipItem { label: crate::i18n::shared("All").into(), code: 6 });
-        }
-        if self.setup.on("youtube") {
-            for (code, label) in [(0, "Songs"), (5, "Artists"), (1, "Albums"), (2, "Playlists")] {
-                out.push(ChipItem { label: crate::i18n::shared(label).into(), code });
+            for (code, label) in [(6, "All"), (0, "Songs"), (5, "Artists"), (1, "Albums"), (2, "Playlists")] {
+                out.push(ChipItem { label: crate::i18n::shared(label).into(), code, icon: "".into() });
             }
+        }
+        out
+    }
+
+    /// the places a search can be kept to, on their own row: plain YouTube, your servers and
+    /// shops, podcasts, your files
+    fn places(&self) -> Vec<ChipItem> {
+        let mut out = Vec::new();
+        if self.setup.on("youtube") {
             // plain YouTube: the videos that aren't in YouTube Music's catalogue
-            out.push(ChipItem { label: "YouTube".into(), code: 7 });
+            out.push(ChipItem { label: "YouTube".into(), code: 7, icon: "src-yt".into() });
         }
         for (i, s) in self.extra.iter().enumerate() {
-            let label = match s.id() {
-                "subsonic" => "Subsonic".to_string(),
-                "jellyfin" => "Jellyfin".to_string(),
-                _ => s.label(),
+            let (label, icon) = match s.id() {
+                "subsonic" => ("Subsonic".to_string(), ""),
+                "jellyfin" => ("Jellyfin".to_string(), "src-jellyfin"),
+                "bandcamp" | "bcfan" | "bcwish" => (s.label(), "src-bandcamp"),
+                "soundcloud" => (s.label(), "src-soundcloud"),
+                _ => (s.label(), ""),
             };
-            out.push(ChipItem { label: crate::i18n::t(&label).into(), code: 10 + i as i32 });
+            out.push(ChipItem { label: crate::i18n::t(&label).into(), code: 10 + i as i32, icon: icon.into() });
         }
         if self.setup.on("podcast") {
-            out.push(ChipItem { label: crate::i18n::shared("Podcasts").into(), code: 4 });
+            out.push(ChipItem { label: crate::i18n::shared("Podcasts").into(), code: 4, icon: "podcast".into() });
         }
         if self.setup.on("files") {
-            out.push(ChipItem { label: crate::i18n::shared("Files").into(), code: 3 });
+            out.push(ChipItem { label: crate::i18n::shared("Files").into(), code: 3, icon: "folder".into() });
         }
         out
     }

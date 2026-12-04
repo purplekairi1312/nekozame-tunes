@@ -131,6 +131,7 @@ export component Pill inherits Rectangle {
 // a filter chip: outlined, filled plum-pink when on
 export component Chip inherits Rectangle {
     in property <string> text;
+    in property <string> icon;
     in property <bool> on;
     callback clicked;
     height: 32px;
@@ -139,8 +140,17 @@ export component Chip inherits Rectangle {
     border-width: on ? 0 : Theme.line;
     border-color: Theme.ink.with-alpha(0.35);
     HorizontalLayout {
-        padding-left: 14px;
+        padding-left: root.icon != "" ? 10px : 14px;
         padding-right: 14px;
+        spacing: 6px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Sym {
+                name: root.icon;
+                size: 16px;
+                tint: root.on ? Theme.on-pink : Theme.ink;
+            }
+        }
         Text {
             text: root.text;
             font-size: 13px;
@@ -351,6 +361,33 @@ export component Press inherits TouchArea {
     }
 }
 
+// a line of text that doesn't fit its place: it rests, slides to its end, rests, and comes back
+export component Marquee inherits Rectangle {
+    in property <string> text;
+    in property <color> ink: Theme.ink;
+    in property <length> size: Theme.t-title;
+    in property <int> weight: 700;
+    height: t.preferred-height;
+    preferred-width: t.preferred-width;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    clip: true;
+    property <length> over: max(0px, t.preferred-width - self.width);
+    // 30px a second, 2s of rest at each end
+    property <float> go: over / 1px * 33;
+    property <float> at: over > 0 ? mod(animation-tick() / 1ms, 4000 + 2 * go) : 0;
+    property <float> part: over <= 0 ? 0 : at < 2000 ? 0 : at < 2000 + go ? (at - 2000) / go : at < 4000 + go ? 1 : 1 - (at - 4000 - go) / go;
+    t := Text {
+        x: -root.over * root.part;
+        width: max(root.width, self.preferred-width);
+        text: root.text;
+        color: root.ink;
+        font-size: root.size;
+        font-weight: root.weight;
+        vertical-alignment: center;
+    }
+}
+
 // a song's line: its cover, title, who, its length and ⋮ for the sheet
 export component SongRow inherits Rectangle {
     in property <Row> item;
@@ -402,12 +439,9 @@ export component SongRow inherits Rectangle {
         VerticalLayout {
             alignment: center;
             spacing: 2px;
-            Text {
+            Marquee {
                 text: root.item.title;
-                color: root.item.current ? Theme.accent : Theme.ink;
-                font-size: Theme.t-title;
-                font-weight: 700;
-                overflow: elide;
+                ink: root.item.current ? Theme.accent : Theme.ink;
             }
             if root.item.sub != "" || root.item.src != "" || root.item.ai || root.item.q != "": HorizontalLayout {
                 spacing: 6px;
@@ -444,7 +478,6 @@ export component SongRow inherits Rectangle {
             vertical-alignment: center;
             horizontal-alignment: right;
             horizontal-stretch: 0;
-            min-width: 36px;
         }
         if root.show-more: IconButton {
             y: (parent.height - self.height) / 2;

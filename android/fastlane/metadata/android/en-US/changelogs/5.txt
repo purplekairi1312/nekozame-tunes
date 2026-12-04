@@ -1,0 +1,3 @@
+- Search: the places to look in (YouTube, Bandcamp, your servers, podcasts, files) have a row of their own, "Only in"
+- Titles too long for a list slide sideways to show the rest
+- Long episodes show their whole length

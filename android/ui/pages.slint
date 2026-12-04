@@ -143,7 +143,7 @@ export component SearchPage inherits Rectangle {
                 }
             }
         }
-        // where to look, and for what: always there, so it can be chosen before typing
+        // what to look for: always there, so it can be chosen before typing
         Flickable {
             height: 44px;
             content-width: chiprow.preferred-width;
@@ -159,6 +159,38 @@ export component SearchPage inherits Rectangle {
                     text: c.label;
                     on: App.kind == c.code;
                     clicked => { App.set-kind(c.code); }
+                }
+            }
+        }
+        // one place only, on a row of its own: these aren't kinds of thing, they're where to look
+        if App.places.length > 0: HorizontalLayout {
+            padding-left: Theme.s4;
+            spacing: Theme.s2;
+            height: 44px;
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: @tr("Only in");
+                    font-size: Theme.t-caption;
+                    font-weight: 700;
+                    color: Theme.ink2;
+                }
+            }
+            Flickable {
+                content-width: placerow.preferred-width;
+                content-height: self.height;
+                interactive: placerow.preferred-width > self.width;
+                placerow := HorizontalLayout {
+                    padding-right: Theme.s4;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: Theme.s2;
+                    for c in App.places: Chip {
+                        text: c.label;
+                        icon: c.icon;
+                        on: App.kind == c.code;
+                        clicked => { App.set-kind(c.code); }
+                    }
                 }
             }
         }
@@ -196,7 +228,7 @@ export component SearchPage inherits Rectangle {
                 if App.recent.length > 0: VerticalLayout {
                     SectionHeader {
                         padding-left: Theme.s4;
-                        title: @tr("Searched lately");
+                        title: @tr("Searched recently");
                     }
                     Flickable {
                         height: 40px;
@@ -218,7 +250,7 @@ export component SearchPage inherits Rectangle {
                 if App.played.length > 0: VerticalLayout {
                     SectionHeader {
                         padding-left: Theme.s4;
-                        title: @tr("Played lately");
+                        title: @tr("Played recently");
                     }
                     TileShelf {
                         items: App.played;
