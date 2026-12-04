@@ -560,6 +560,7 @@ pub enum Msg {
     LikeSent(String, Mark),
     LikesDone(usize),
     SaveList,
+    ShareList,
     FollowArtist,
     SavedSent(Result<(), String>),
     SavedRead(Vec<nekozame_tunes_core::saved::Album>, Vec<String>),
@@ -934,6 +935,7 @@ pub fn connect(ui: &AppWindow, tx: &Sender<Msg>) {
     on!(on_list_menu, |i| Msg::ListMenu(i as usize));
     on!(on_subscribe, Msg::Subscribe);
     on!(on_save_list, Msg::SaveList);
+    on!(on_share_list, Msg::ShareList);
     on!(on_follow_artist, Msg::FollowArtist);
     on!(on_delete_playlist, Msg::DeletePlaylist);
     on!(on_artist_play, Msg::ArtistPlay);
@@ -3172,6 +3174,13 @@ impl State {
                         Some(path) if java::share_file(path, &share_words(&t)) => {}
                         _ => java::share(&share_words(&t)),
                     }
+                }
+            }
+            // the album, playlist or podcast open: its name and its own address
+            Msg::ShareList => {
+                let Some(Detail::List { title, by, url, .. }) = self.details.last().map(|d| &d.1) else { return };
+                if let Some(link) = list_link(url) {
+                    java::share(&list_words(title, by, &link));
                 }
             }
             Msg::SaveList => {
@@ -6373,6 +6382,7 @@ impl State {
                 self.set_arts(1, items.iter().map(|f| arts_of_found(f, &self.mb, &self.local)).collect());
                 let (title, sub, podcast, deletable, busy) = (title.clone(), sub.clone(), url.starts_with("podcast:"), playlist.is_some(), *busy);
                 let (savable, saved) = (can_save(url) && playlist.is_none(), self.saved.has_album(url));
+                let sharable = list_link(url).is_some();
                 let known = cover.as_ref().and_then(|u| self.arts.lock().unwrap().memory.get(u).cloned());
                 if known.is_none()
                     && let Some(u) = cover.clone()
@@ -6393,6 +6403,7 @@ impl State {
                     app.set_list_podcast(podcast);
                     app.set_list_deletable(deletable);
                     app.set_list_savable(savable);
+                    app.set_list_sharable(sharable);
                     app.set_list_saved(saved);
                     app.set_list_busy(busy);
                     app.set_list_has_image(known.is_some());
@@ -6597,6 +6608,9 @@ impl State {
                 if url.starts_with("local:playlist:") {
                     items.push(item("delete", "Delete playlist", 15));
                 }
+                if list_link(url).is_some() {
+                    items.push(item("share", "Share link", 8));
+                }
                 (title.clone(), by.clone(), nekozame_tunes_core::search::list_art(url), items)
             }
         };
@@ -6759,6 +6773,11 @@ impl State {
             (Target::Station(t), 8) => {
                 if let Some(u) = t.url {
                     java::share(&format!("{}\n{u}", t.title));
+                }
+            }
+            (Target::List(Found::List { title, by, url }), 8) => {
+                if let Some(link) = list_link(&url) {
+                    java::share(&list_words(&title, &by, &link));
                 }
             }
             (Target::List(f), 14) => {
@@ -7461,6 +7480,27 @@ fn share_link(t: &Track) -> Option<String> {
         !k.is_empty() && !k.starts_with("utm_") && !["si", "feature", "fbclid", "gclid", "igshid", "ref", "ref_src", "from", "share", "share_id", "in", "pp"].contains(&k.as_str())
     }).collect();
     Some(if kept.is_empty() { page.to_string() } else { format!("{page}?{}", kept.join("&")) })
+}
+
+/// an album's, playlist's or podcast's address for others: YouTube Music's or Bandcamp's page,
+/// a podcast's feed. Nothing for what only this phone or your own server can open
+fn list_link(url: &str) -> Option<String> {
+    let web = url.strip_prefix("bandcamp:").or_else(|| url.strip_prefix("podcast:")).unwrap_or(url);
+    if !web.starts_with("https://") || web.contains("127.0.0.1") {
+        return None;
+    }
+    // (clean, like a song's: nothing after it that follows whoever opens it)
+    let (page, asked) = web.split_once('?').map(|(p, q)| (p, q.split('#').next().unwrap_or(""))).unwrap_or((web.split('#').next().unwrap_or(web), ""));
+    let kept: Vec<&str> = asked.split('&').filter(|kv| {
+        let k = kv.split('=').next().unwrap_or("").to_lowercase();
+        !k.is_empty() && !k.starts_with("utm_") && !["si", "feature", "fbclid", "gclid", "igshid", "ref", "ref_src", "from", "share", "share_id", "in", "pp"].contains(&k.as_str())
+    }).collect();
+    Some(if kept.is_empty() { page.to_string() } else { format!("{page}?{}", kept.join("&")) })
+}
+
+/// what's shared of a list: its name, whose it is, its address
+fn list_words(title: &str, by: &str, link: &str) -> String {
+    if by.is_empty() { format!("{title}\n{link}") } else { format!("{title} — {by}\n{link}") }
 }
 
 /// what's shared of a song: its name, its clean address, and (a YouTube song) song.link's page

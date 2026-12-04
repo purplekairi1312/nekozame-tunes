@@ -1,0 +1,1 @@
+- Albums, playlists and podcasts can be shared: a share button on their page, and "Share link" when you hold one

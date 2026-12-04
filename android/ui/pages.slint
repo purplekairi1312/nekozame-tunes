@@ -1505,6 +1505,10 @@ export component ListPage inherits Rectangle {
                     tint: App.list-saved ? Theme.accent : Theme.ink;
                     clicked => { App.save-list(); }
                 }
+                if App.list-sharable: IconButton {
+                    icon: "share";
+                    clicked => { App.share-list(); }
+                }
                 if App.list-podcast: Pill {
                     icon: App.list-subscribed ? "check" : "add";
                     text: App.list-subscribed ? @tr("Subscribed") : @tr("Subscribe");

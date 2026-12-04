@@ -389,6 +389,9 @@ export global App {
     // an album or playlist that can be saved (not one of yours), and whether it is; the artist
     // shown followed
     in property <bool> list-savable;
+    // one with an address of its own on the web, to share
+    in property <bool> list-sharable;
+    callback share-list;
     in-out property <bool> list-saved;
     callback save-list;
     in-out property <bool> artist-followed;
