@@ -153,6 +153,8 @@ fn send(c: Cmd) {
 pub fn play(m: Meta) {
     ACTIVE.store(true, Ordering::Relaxed);
     *STATE.lock().unwrap() = crate::java::State { position: 0.0, duration: 0.0, playing: false, loading: true };
+    // (the song before's sound isn't this one's)
+    SOUND_NOW.lock().unwrap().clear();
     send(Cmd::Play(m));
 }
 
@@ -439,7 +441,25 @@ impl Deck {
         let to = SeekTo::Time { time: Time::from(secs.max(0.0)), track_id: Some(self.track) };
         let at = match self.format.seek(SeekMode::Accurate, to) {
             Ok(s) => s.actual_ts as f64 / self.rate as f64,
-            Err(_) => return self.played as f64 / self.rate as f64,
+            Err(_) => {
+                // nothing to jump by (a stream put together from pieces, with no index): read
+                // on to the place when it's ahead; a place behind stays where it is
+                let mut skip = ((secs - self.played as f64 / self.rate as f64).max(0.0) * self.rate as f64) as u64 * 2;
+                while skip > 0 {
+                    let have = (self.ready.len() - self.at) as u64;
+                    let take = have.min(skip) as usize;
+                    self.at += take;
+                    self.played += (take / 2) as u64;
+                    skip -= take as u64;
+                    if skip > 0 {
+                        if self.ended {
+                            break;
+                        }
+                        self.fill();
+                    }
+                }
+                return self.played as f64 / self.rate as f64;
+            }
         };
         self.decoder.reset();
         self.ready.clear();
@@ -900,7 +920,9 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
                     if fading.take().is_some() || coming.take().is_some() {
                         next = None;
                     }
-                    let at = d.seek(secs.min((duration - 0.5).max(0.0)));
+                    // (a file that doesn't say how long it is, a stream joined from pieces:
+                    // the place asked for as it is, not held to a length of nothing)
+                    let at = d.seek(if duration > 0.0 { secs.min((duration - 0.5).max(0.0)) } else { secs.max(0.0) });
                     out.call("hifiPause");
                     out.call("hifiFlush");
                     chain.held.clear();

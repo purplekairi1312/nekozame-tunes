@@ -709,6 +709,9 @@ struct State {
     seek_after: Option<f64>,
     /// what Settings says of who plays the song on
     hifi_said: (bool, u32, u32, String),
+    /// the sound the engine read of a song (its key, the words): kept so the badge stays when
+    /// the song is shown again
+    now_sound: (String, String),
     scrobbling: Scrobbling,
     /// which of the theme's four colours is being tuned
     palette_slot: usize,
@@ -1535,6 +1538,7 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
         url_on: None,
         seek_after: None,
         hifi_said: (false, 1, 0, String::new()),
+        now_sound: (String::new(), String::new()),
         scrobbling: Scrobbling::default(),
         palette_slot: 0,
         palette_hsv: (0.0, 0.0, 0.0),
@@ -2099,6 +2103,12 @@ impl State {
             Some(Mark::Dislike) => 2,
             _ => 0,
         };
+        // its sound: the source's own words, else what the engine read of this same song
+        let q = match &t {
+            Some(t) if !t.sound.is_empty() => t.sound.clone(),
+            Some(t) if self.now_sound.0 == t.key() => self.now_sound.1.clone(),
+            _ => String::new(),
+        };
         self.ui(move |ui| match t {
             Some(t) => {
                 ui.global::<App>().set_active(true);
@@ -2109,7 +2119,7 @@ impl State {
                 ui.global::<App>().set_now_artist_seps(model(each.iter().map(|p| SharedString::from(p.1.as_str())).collect::<Vec<_>>()));
                 ui.global::<App>().set_now_src(src_icon(t.origin()).into());
                 ui.global::<App>().set_now_origin(t.origin().into());
-                ui.global::<App>().set_now_q(t.sound.as_str().into());
+                ui.global::<App>().set_now_q(q.as_str().into());
                 ui.global::<App>().set_now_album(t.album.clone().into());
                 ui.global::<App>().set_now_year(t.year.clone().unwrap_or_default().into());
                 ui.global::<App>().set_live(t.kind.as_deref() == Some("radio"));
@@ -6183,8 +6193,18 @@ impl State {
         }
         let st = java::state();
         let said = (crate::engine::active(), crate::engine::rate_now(), crate::engine::channels_now(), crate::engine::sound_now());
+        // (the engine has nothing to say yet: a new song starting. Its words are told then,
+        // the same as the song before's or not)
+        if said.3.is_empty() {
+            self.hifi_said.3 = String::new();
+        }
         if said != self.hifi_said {
             self.hifi_said = said.clone();
+            if !said.3.is_empty()
+                && let Some(t) = self.current()
+            {
+                self.now_sound = (t.key(), said.3.clone());
+            }
             self.ui(move |ui| {
                 ui.global::<App>().set_hifi_active(said.0);
                 ui.global::<App>().set_hifi_rate(said.1 as i32);

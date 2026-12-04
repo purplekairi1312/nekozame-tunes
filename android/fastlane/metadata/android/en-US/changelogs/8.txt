@@ -1,0 +1,2 @@
+- SoundCloud: tapping or dragging the progress bar moves to that place (it used to start the song again)
+- The sound badge in the player (AAC, FLAC 24/96…) no longer disappears when the same song or the same kind of sound plays again
