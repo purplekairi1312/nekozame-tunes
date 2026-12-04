@@ -8,13 +8,30 @@ use crate::track::Track;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
+use std::cell::Cell;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 pub(crate) const AGENT: &str = "nekozame-tunes/1.0 ( https://github.com/purplekairi1312/nekozame-tunes )";
 static LAST: Mutex<Option<Instant>> = Mutex::new(None);
 /// MusicBrainz said it's too busy even after waiting: not asked again till then
 static BUSY_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+/// how many questions are being asked for what's on screen now: the others wait for them
+static FIRST: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    static ASKING_FIRST: Cell<bool> = const { Cell::new(false) };
+}
+
+/// what `f` asks MusicBrainz goes before the questions in the background (for the song playing)
+pub fn first<R>(f: impl FnOnce() -> R) -> R {
+    FIRST.fetch_add(1, Ordering::SeqCst);
+    ASKING_FIRST.with(|a| a.set(true));
+    let r = f();
+    ASKING_FIRST.with(|a| a.set(false));
+    FIRST.fetch_sub(1, Ordering::SeqCst);
+    r
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Found {
@@ -94,8 +111,16 @@ pub fn busy() -> bool {
 }
 
 pub(crate) fn get(url: &str) -> Result<Value, String> {
-    if BUSY_UNTIL.lock().unwrap().is_some_and(|t| Instant::now() < t) {
+    let urgent = ASKING_FIRST.with(Cell::get);
+    // (one asked first tries even when MusicBrainz was busy a moment ago)
+    if !urgent && BUSY_UNTIL.lock().unwrap().is_some_and(|t| Instant::now() < t) {
         return Err("MusicBrainz is busy".into());
+    }
+    if !urgent {
+        let since = Instant::now();
+        while FIRST.load(Ordering::SeqCst) > 0 && since.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(150));
+        }
     }
     {
         // one question a second
@@ -118,9 +143,9 @@ pub(crate) fn get(url: &str) -> Result<Value, String> {
             _ => break,
         }
     }
-    // still too busy after waiting: let it be for ten minutes (what needs it does without)
+    // still too busy after waiting: let it be for two minutes (what needs it does without)
     if matches!(r, Err(ureq::Error::StatusCode(503))) {
-        *BUSY_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_secs(600));
+        *BUSY_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_secs(120));
     }
     let mut r = r.map_err(|e| format!("MusicBrainz: {e}"))?;
     r.body_mut().read_json().map_err(|e| e.to_string())

@@ -1066,6 +1066,14 @@ export component PlayerSheet inherits Rectangle {
         visible: !App.skin-on;
         background: @linear-gradient(180deg, Theme.fill.with-alpha(0.35) 0%, Theme.fill.with-alpha(0) 100%);
     }
+    // a shade behind the top line, so "Playing", the album and the buttons stay readable over a
+    // bright picture or visualizer
+    Rectangle {
+        height: App.inset-top + 110px;
+        y: 0;
+        visible: !App.skin-on;
+        background: @linear-gradient(180deg, Theme.paper.with-alpha(0.75) 0%, Theme.paper.with-alpha(0.5) 60%, Theme.paper.with-alpha(0) 100%);
+    }
     // (not under a Winamp skin: its player is all there is, and its visualizer sees through)
     Rectangle {
         visible: !App.skin-on;

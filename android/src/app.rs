@@ -2154,23 +2154,27 @@ impl State {
         });
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            for wait in [0, 4, 8, 15] {
+            let top = |id: &str| -> Option<String> {
+                let mut g = nekozame_tunes_core::tastes::artist_genres(id);
+                g.sort_by(|a, b| b.1.cmp(&a.1));
+                (!g.is_empty()).then(|| g.into_iter().take(2).map(|(n, _)| crate::i18n::genre(&n)).collect::<Vec<_>>().join(", "))
+            };
+            let by_name = t.artist.split([',', '&']).next().unwrap_or(&t.artist).split(" feat").next().unwrap_or("").trim().to_string();
+            // the song's own artist on MusicBrainz when it's known (now or in a moment), else
+            // the artist by name; asked before the questions in the background, and again a
+            // little later when MusicBrainz didn't answer
+            for wait in [0, 3, 10, 30, 90] {
                 std::thread::sleep(Duration::from_secs(wait));
                 let id = t.mb_artist.clone().or_else(|| mb::Cache::load().get(&t).and_then(|f| f.as_ref()).map(|f| f.artist_id.clone()).filter(|i| !i.is_empty()));
-                if let Some(id) = id {
-                    let mut g = nekozame_tunes_core::tastes::artist_genres(&id);
-                    g.sort_by(|a, b| b.1.cmp(&a.1));
-                    let names: Vec<String> = g.into_iter().take(2).map(|(n, _)| crate::i18n::genre(&n)).collect();
-                    let _ = tx.send(Msg::NowGenres(key, names.join(", ")));
+                let found = nekozame_tunes_core::mb::first(|| match id {
+                    Some(id) => top(&id),
+                    None if wait > 0 => nekozame_tunes_core::tastes::resolve(&by_name).and_then(|id| top(&id)),
+                    None => None,
+                });
+                if let Some(g) = found {
+                    let _ = tx.send(Msg::NowGenres(key, g));
                     return;
                 }
-            }
-            // MusicBrainz doesn't know the song: its artist by name, then
-            if let Some(id) = nekozame_tunes_core::tastes::resolve(t.artist.split([',', '&']).next().unwrap_or(&t.artist).split(" feat").next().unwrap_or("").trim()) {
-                let mut g = nekozame_tunes_core::tastes::artist_genres(&id);
-                g.sort_by(|a, b| b.1.cmp(&a.1));
-                let names: Vec<String> = g.into_iter().take(2).map(|(n, _)| crate::i18n::genre(&n)).collect();
-                let _ = tx.send(Msg::NowGenres(key, names.join(", ")));
             }
         });
     }
@@ -2243,12 +2247,9 @@ impl State {
         let arts: Vec<Option<String>> = shown.iter().map(|t| t.art.clone()).collect();
         self.shown_stations = shown;
         let tx = self.tx.clone();
-        std::thread::spawn(move || {
-            for (i, art) in arts.iter().enumerate() {
-                if let Some(p) = art.as_deref().and_then(crate::home::picture) {
-                    let _ = tx.send(Msg::Picture(Pic::Station(i), p));
-                }
-            }
+        let jobs: Vec<(usize, String)> = arts.into_iter().enumerate().filter_map(|(i, u)| Some((i, u?))).collect();
+        crate::home::many(jobs, 4, move |i, _, p| {
+            let _ = tx.send(Msg::Picture(Pic::Station(i), p));
         });
         self.ui(move |ui| ui.global::<App>().set_stations(rows(lines)));
     }
@@ -3479,12 +3480,9 @@ impl State {
                     app.set_pods_note(note.into());
                 });
                 let tx = self.tx.clone();
-                std::thread::spawn(move || {
-                    for (i, a) in arts.iter().enumerate() {
-                        if let Some(p) = a.as_deref().and_then(crate::home::picture) {
-                            let _ = tx.send(Msg::Picture(Pic::Pod(i), p));
-                        }
-                    }
+                let jobs: Vec<(usize, String)> = arts.into_iter().enumerate().filter_map(|(i, u)| Some((i, u?))).collect();
+                crate::home::many(jobs, 4, move |i, _, p| {
+                    let _ = tx.send(Msg::Picture(Pic::Pod(i), p));
                 });
             }
             Msg::AddStation(name, url) => {
@@ -5323,9 +5321,16 @@ impl State {
         std::thread::spawn(move || {
             let mut t = t;
             if t.kind.is_none() {
+                // (a "doesn't know it" from before is asked again: it may have been a busy
+                // moment, or someone added the song since)
                 let (found, fresh) = match cached {
-                    Some(f) => (f, false),
-                    None => (mb::lookup(&t).ok().flatten(), true),
+                    Some(Some(f)) => (Some(f), false),
+                    // (asked before the background's questions; not kept when MusicBrainz
+                    // couldn't answer, so it's asked again next time)
+                    _ => match mb::first(|| mb::lookup(&t)) {
+                        Ok(f) => (f, true),
+                        Err(_) => (None, false),
+                    },
                 };
                 if let Some(f) = &found {
                     mb::apply(&mut t, f);
@@ -5756,19 +5761,17 @@ impl State {
         self.home = home;
         self.home_arts = arts.clone();
         let (tx, memory) = (self.tx.clone(), self.arts.clone());
-        std::thread::spawn(move || {
-            for (s, items) in arts.iter().enumerate() {
-                for (j, art) in items.iter().enumerate() {
-                    let Some(url) = art else { continue };
-                    if memory.lock().unwrap().memory.contains_key(url) {
-                        continue;
-                    }
-                    if let Some(p) = crate::home::picture(url) {
-                        memory.lock().unwrap().memory.insert(url.clone(), p.clone());
-                        let _ = tx.send(Msg::Picture(Pic::Home(showing, s, j), p));
-                    }
-                }
-            }
+        let jobs: Vec<((usize, usize), String)> = {
+            let m = memory.lock().unwrap();
+            arts.iter()
+                .enumerate()
+                .flat_map(|(s, items)| items.iter().enumerate().filter_map(move |(j, u)| Some(((s, j), u.clone()?))))
+                .filter(|(_, u)| !m.memory.contains_key(u))
+                .collect()
+        };
+        crate::home::many(jobs, 6, move |(s, j), u, p| {
+            memory.lock().unwrap().memory.insert(u.to_string(), p.clone());
+            let _ = tx.send(Msg::Picture(Pic::Home(showing, s, j), p));
         });
         self.show_played();
     }
@@ -5802,17 +5805,13 @@ impl State {
             ui.global::<App>().set_recent(model_of(recent));
         });
         let (tx, memory) = (self.tx.clone(), self.arts.clone());
-        std::thread::spawn(move || {
-            for (i, u) in urls.iter().enumerate() {
-                let Some(u) = u else { continue };
-                if memory.lock().unwrap().memory.contains_key(u) {
-                    continue;
-                }
-                if let Some(p) = crate::home::picture(u) {
-                    memory.lock().unwrap().memory.insert(u.clone(), p.clone());
-                    let _ = tx.send(Msg::Picture(Pic::Played(i), p));
-                }
-            }
+        let jobs: Vec<(usize, String)> = {
+            let m = memory.lock().unwrap();
+            urls.into_iter().enumerate().filter_map(|(i, u)| Some((i, u?))).filter(|(_, u)| !m.memory.contains_key(u)).collect()
+        };
+        crate::home::many(jobs, 4, move |i, u, p| {
+            memory.lock().unwrap().memory.insert(u.to_string(), p.clone());
+            let _ = tx.send(Msg::Picture(Pic::Played(i), p));
         });
     }
 

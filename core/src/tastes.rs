@@ -133,7 +133,15 @@ fn plain(name: &str) -> String {
 /// an artist's MusicBrainz id from their name: the same name first (as a phrase, then as
 /// plain words, for names like "Emerson, Lake & Palmer"), else a sure match
 pub fn resolve(name: &str) -> Option<String> {
+    // (kept: a found one for good, a not-found one for a day)
+    let path = store::state_dir().join("artist-ids.json");
+    let mut kept: HashMap<String, (Option<String>, u64)> = store::load(&path);
     let want = plain(name);
+    if let Some((id, at)) = kept.get(&want)
+        && (id.is_some() || now().saturating_sub(*at) < 24 * 3600)
+    {
+        return id.clone();
+    }
     let pick = |v: &serde_json::Value| -> Option<String> {
         let a = v["artists"].as_array()?;
         a.iter()
@@ -142,12 +150,20 @@ pub fn resolve(name: &str) -> Option<String> {
             .and_then(|x| x["id"].as_str().map(str::to_string))
     };
     let phrase = format!("https://musicbrainz.org/ws/2/artist?query={}&limit=5&fmt=json", enc(&format!("artist:{}", quote(name))));
-    if let Some(id) = mb::get(&phrase).ok().and_then(|v| pick(&v)) {
-        return Some(id);
-    }
-    let words: String = name.chars().map(|c| if c.is_alphanumeric() || c.is_whitespace() { c } else { ' ' }).collect();
-    let loose = format!("https://musicbrainz.org/ws/2/artist?query={}&limit=5&fmt=json", enc(words.trim()));
-    mb::get(&loose).ok().and_then(|v| pick(&v))
+    let first = mb::get(&phrase).ok()?;
+    let id = match pick(&first) {
+        Some(id) => Some(id),
+        None => {
+            let words: String = name.chars().map(|c| if c.is_alphanumeric() || c.is_whitespace() { c } else { ' ' }).collect();
+            let loose = format!("https://musicbrainz.org/ws/2/artist?query={}&limit=5&fmt=json", enc(words.trim()));
+            pick(&mb::get(&loose).ok()?)
+        }
+    };
+    // (read again: another thread may have kept more meanwhile)
+    kept = store::load(&path);
+    kept.insert(want, (id.clone(), now()));
+    store::save(&path, &kept);
+    id
 }
 
 /// the picked artists without a MusicBrainz id given one (one question a second); true
