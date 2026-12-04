@@ -34,7 +34,7 @@ The player on a phone, in Rust: the screens are [Slint](https://slint.dev), the 
 ## Install
 
 - From F-Droid, with updates: in the F-Droid app, Settings → Repositories → +, and add `https://purplekairi1312.github.io/fdroid/repo`. Then search for nekozame Tunes
-- Or the APK from the [releases](https://github.com/purplekairi1312/nekozame-tunes/releases), for phones and tablets with a 64-bit ARM processor (nearly all of them)
+- Or the APK from the releases on [sourcehut](https://git.sr.ht/~purplekairi1312/nekozame-tunes/refs) or [GitHub](https://github.com/purplekairi1312/nekozame-tunes/releases), for phones and tablets with a 64-bit ARM processor (nearly all of them)
 
 Both are the same build, signed with the same key (SHA-256 `09:86:CF:CD:0B:41:02:D6:18:C1:01:DE:8B:EB:6B:CA:35:14:41:AA:DB:3F:80:7D:CB:1D:67:B8:3D:6C:24:8D`).
 
