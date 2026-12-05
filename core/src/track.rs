@@ -90,15 +90,15 @@ impl Track {
         if self.path.is_some() {
             return "File";
         }
+        // (an item says whose it is before its ":"; a Bandcamp purchase's song is Bandcamp's)
         if let Some(item) = &self.item {
-            // (a Bandcamp purchase's song is played by its item: still Bandcamp's)
-            return if item.starts_with("jellyfin:") {
-                "Jellyfin"
-            } else if item.starts_with("bcfan:") {
-                "Bandcamp"
-            } else {
-                "Subsonic"
-            };
+            match item.split(':').next().unwrap_or("") {
+                "jellyfin" => return "Jellyfin",
+                "subsonic" => return "Subsonic",
+                "bcfan" => return "Bandcamp",
+                "soundcloud" => return "SoundCloud",
+                _ => {}
+            }
         }
         match self.url.as_deref() {
             Some(u) if u.contains("bandcamp.com") || u.contains("bcbits.com") => "Bandcamp",
@@ -198,5 +198,19 @@ mod play_count_tests {
         for s in ["Views", "100 Plays of Summer", "Mob Rules", "1999", "10,000 Days"] {
             assert!(!super::is_play_count(s), "{s}");
         }
+    }
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::Track;
+
+    #[test]
+    fn origins_by_item() {
+        let t = |item: &str| Track { item: Some(item.into()), ..Default::default() };
+        assert_eq!(t("soundcloud:123").origin(), "SoundCloud");
+        assert_eq!(t("subsonic:9").origin(), "Subsonic");
+        assert_eq!(t("jellyfin:ab").origin(), "Jellyfin");
+        assert_eq!(t("bcfan:a1:2").origin(), "Bandcamp");
     }
 }

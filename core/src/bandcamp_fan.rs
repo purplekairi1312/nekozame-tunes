@@ -147,6 +147,13 @@ impl Fan {
         self.read_collection()
     }
 
+    /// every song of what you bought, newest purchase first
+    pub fn bought_songs(&self) -> Result<Vec<Track>, String> {
+        let items = self.collection()?;
+        let lists = self.lists.lock().unwrap();
+        Ok(items.iter().flat_map(|it| lists.get(&it.key).cloned().unwrap_or_default()).collect())
+    }
+
     /// the collection read from Bandcamp now, whatever is kept
     pub fn read_collection(&self) -> Result<Vec<Item>, String> {
         let mut items = Vec::new();

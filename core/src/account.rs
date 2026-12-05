@@ -419,6 +419,13 @@ pub fn parse_lists(v: &Value) -> Vec<List> {
         .collect()
 }
 
+/// whether a list's item is a plain YouTube upload: YouTube Music calls it a "UGC" video
+fn plain_upload(it: &Value) -> bool {
+    let mut found = Vec::new();
+    crate::search::find_key(it, "musicVideoType", &mut found);
+    found.iter().any(|t| t.as_str() == Some("MUSIC_VIDEO_TYPE_UGC"))
+}
+
 pub fn parse_songs(v: &Value) -> Vec<Entry> {
     let mut items = Vec::new();
     find_items(v, &mut items);
@@ -437,6 +444,8 @@ pub fn parse_songs(v: &Value) -> Vec<Entry> {
                     title: cols.first().cloned().unwrap_or_default(),
                     artist: cols.get(1).cloned().unwrap_or_default(),
                     album: cols.get(2).cloned().filter(|a| !crate::track::is_play_count(a)).unwrap_or_default(),
+                    // a plain YouTube upload (not in YouTube Music's catalogue): YouTube's
+                    video: plain_upload(it),
                     ..Default::default()
                 },
                 set_id: it["playlistItemData"]["playlistSetVideoId"].as_str().map(str::to_string),

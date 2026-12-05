@@ -577,6 +577,8 @@ pub enum Msg {
     /// the artists the accounts say you like most (Bandcamp's purchases, the scrobblers' most
     /// played), with their MusicBrainz id when known
     AccountArtists(Vec<(String, Option<String>)>),
+    /// every song you bought on Bandcamp, for the library
+    Bought(Vec<Track>),
     SetLibPlace(i32),
     YouTubeLists(Result<Vec<Playlist>, String>),
     Synced(String, Result<String, String>),
@@ -705,6 +707,8 @@ struct State {
     lib_place: Option<&'static str>,
     /// the places the library's chips stand for, in their order
     lib_places: Vec<&'static str>,
+    /// the songs you bought on Bandcamp (read at start, with a login)
+    bought: Vec<Track>,
     lib_query: String,
     lib: Vec<Track>,
     downloads: Vec<Track>,
@@ -1546,6 +1550,7 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
         lib_filter: 0,
         lib_place: None,
         lib_places: Vec::new(),
+        bought: Vec::new(),
         lib_query: String::new(),
         lib: Vec::new(),
         downloads: Vec::new(),
@@ -3674,6 +3679,10 @@ impl State {
                 self.show_library();
                 self.ui(move |ui| ui.global::<App>().set_lib_filter(f));
             }
+            Msg::Bought(songs) => {
+                self.bought = songs;
+                self.show_library();
+            }
             Msg::SetLibPlace(i) => {
                 // (the one on again: all of them)
                 let pick = self.lib_places.get(i.max(0) as usize).copied();
@@ -5543,7 +5552,8 @@ impl State {
     /// Bandcamp's wishlist), read (only read): added to what's here
     fn read_saved(&self) {
         use nekozame_tunes_core::saved::Album;
-        self.spawn(|| {
+        let tx_bought = self.tx.clone();
+        self.spawn(move || {
             let (mut albums, mut artists) = (Vec::new(), Vec::new());
             if let Ok(a) = account() {
                 for l in a.albums().unwrap_or_default() {
@@ -5551,6 +5561,12 @@ impl State {
                     albums.push(Album { title: l.title, url, ..Default::default() });
                 }
                 artists = a.artists().unwrap_or_default();
+            }
+            // what you bought on Bandcamp, for the library (off this thread's answer: it's its own)
+            if let Ok(fan) = crate::sources::fan()
+                && let Ok(songs) = fan.bought_songs()
+            {
+                let _ = tx_bought.send(Msg::Bought(songs));
             }
             // (Bandcamp's wishlist isn't read in: those albums aren't yours, so they'd look odd
             // in the library; it has its own place in Search)
@@ -7161,8 +7177,9 @@ impl State {
                 for t in self.liked_songs.iter().chain(self.playlists.iter().flat_map(|p| &p.tracks)).chain(&self.downloads) {
                     take(t, &mut all);
                 }
+                // (all of it: your files and what you bought on Bandcamp too)
                 if self.lib_filter == 0 {
-                    for t in &self.local {
+                    for t in self.local.iter().chain(&self.bought) {
                         take(t, &mut all);
                     }
                 }
