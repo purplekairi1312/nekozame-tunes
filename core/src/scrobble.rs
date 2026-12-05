@@ -169,3 +169,28 @@ mod tests {
         assert_eq!(sig, format!("{:x}", md5::compute("api_keyxxxxxxxxmethodauth.getSessiontokenyyyyyyilovecher")));
     }
 }
+
+/// a user's most played artists on Last.fm or Libre.fm, the last year (asked unsigned: it's public)
+pub fn fm_top_artists(app: &Fm, user: &str, how_many: usize) -> Result<Vec<(String, Option<String>)>, String> {
+    let n = how_many.to_string();
+    let v: Value = ureq::get(&app.base)
+        .query("method", "user.gettopartists")
+        .query("user", user)
+        .query("period", "12month")
+        .query("limit", &n)
+        .query("api_key", &app.key)
+        .query("format", "json")
+        .call()
+        .map_err(|e| e.to_string())?
+        .body_mut()
+        .read_json()
+        .map_err(|e| e.to_string())?;
+    let a = &v["topartists"]["artist"];
+    // (one artist alone comes as an object, not a list)
+    let list: Vec<&Value> = match a {
+        Value::Array(x) => x.iter().collect(),
+        Value::Object(_) => vec![a],
+        _ => Vec::new(),
+    };
+    Ok(list.into_iter().filter_map(|x| Some((x["name"].as_str()?.to_string(), x["mbid"].as_str().filter(|m| !m.is_empty()).map(str::to_string)))).collect())
+}

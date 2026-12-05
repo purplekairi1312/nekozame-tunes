@@ -311,6 +311,11 @@ fn liked_file() -> std::path::PathBuf {
     store::data_dir().join("liked-songs.json")
 }
 
+/// the guide's stations you hid (their addresses)
+fn hidden_stations_file() -> std::path::PathBuf {
+    store::state_dir().join("stations-hidden.json")
+}
+
 fn my_stations_file() -> std::path::PathBuf {
     store::data_dir().join("my-stations.json")
 }
@@ -564,6 +569,9 @@ pub enum Msg {
     FollowArtist,
     SavedSent(Result<(), String>),
     SavedRead(Vec<nekozame_tunes_core::saved::Album>, Vec<String>),
+    /// the artists the accounts say you like most (Bandcamp's purchases, the scrobblers' most
+    /// played), with their MusicBrainz id when known
+    AccountArtists(Vec<(String, Option<String>)>),
     YouTubeLists(Result<Vec<Playlist>, String>),
     Synced(String, Result<String, String>),
     Search(String),
@@ -2512,7 +2520,7 @@ impl State {
             Msg::FaceTap(i) => {
                 let Some(f) = self.faces_shown.get(i).cloned() else { return };
                 if self.tastes.picked.iter().any(|t| t.kind == "artist" && t.name.eq_ignore_ascii_case(&f.name)) {
-                    self.tastes.picked.retain(|t| !(t.kind == "artist" && t.name.eq_ignore_ascii_case(&f.name)));
+                    self.tastes.drop_artist(&f.name);
                     self.tastes.save();
                     self.show_tastes();
                     self.show_faces();
@@ -2551,6 +2559,22 @@ impl State {
                 }
                 self.show_faces();
             }
+            Msg::AccountArtists(list) => {
+                if self.tastes.take_in(&list) {
+                    self.tastes.save();
+                    self.show_tastes();
+                    self.load_for_you();
+                }
+                // their faces in the picker, when it has been opened (it starts with them otherwise)
+                if self.faces_main.is_empty() {
+                    return;
+                }
+                let have: Vec<String> = self.faces_main.iter().map(|m| m.name.to_lowercase()).collect();
+                let names: Vec<String> = list.into_iter().map(|a| a.0).filter(|n| !have.contains(&n.to_lowercase())).take(12).collect();
+                if !names.is_empty() {
+                    self.spawn(move || Msg::Faces(crate::faces::many(&names)));
+                }
+            }
             Msg::TasteMbid(name, mbid) => {
                 for t in self.tastes.picked.iter_mut().filter(|t| t.kind == "artist" && t.name.eq_ignore_ascii_case(&name)) {
                     t.mbid = Some(mbid.clone());
@@ -2577,7 +2601,11 @@ impl State {
                 let (picked, found) = self.taste_list();
                 if i < picked.len() {
                     let t = picked[i].clone();
-                    self.tastes.picked.retain(|p| *p != t);
+                    if t.kind == "artist" {
+                        self.tastes.drop_artist(&t.name);
+                    } else {
+                        self.tastes.picked.retain(|p| *p != t);
+                    }
                 } else if let Some(g) = found.get(i - picked.len()) {
                     self.tastes.hidden.push(g.clone());
                     self.found_genres.retain(|f| f != g);
@@ -3250,6 +3278,14 @@ impl State {
                 let yes = !self.saved.has_artist(&name);
                 self.saved.set_artist(&name, yes, now());
                 self.saved.save();
+                // (followed: picked in what you like too; not followed any more: not picked)
+                if yes {
+                    self.tastes.add(nekozame_tunes_core::tastes::Taste { kind: "artist".into(), name: name.clone(), mbid: None });
+                } else {
+                    self.tastes.unpick_artist(&name);
+                }
+                self.tastes.save();
+                self.show_tastes();
                 self.ui(move |ui| ui.global::<App>().set_artist_followed(yes));
                 if self.lib_filter == 5 {
                     self.show_library();
@@ -3271,6 +3307,7 @@ impl State {
             Msg::SavedRead(albums, artists) => {
                 let a = self.saved.add_albums(albums);
                 let b = self.saved.add_artists(artists, now());
+                self.tastes_from_follows();
                 if a || b {
                     self.saved.save();
                     self.show_playlists();
@@ -3463,7 +3500,7 @@ impl State {
                 let note = if !q.is_empty() || self.pods.is_empty() {
                     String::new()
                 } else if nekozame_tunes_core::podcast::subscriptions().is_empty() {
-                    crate::i18n::t("Popular music podcasts. Tap one to see its episodes; Subscribe keeps it here.")
+                    crate::i18n::t("Music podcasts to start with. Tap one to see its episodes; Subscribe keeps it here.")
                 } else {
                     crate::i18n::t("Your podcasts")
                 };
@@ -3551,7 +3588,9 @@ impl State {
                 }
             }
             Msg::Stations(all) => {
-                self.stations = all;
+                // (the guide's, without the ones you hid)
+                let hidden: Vec<String> = store::load(&hidden_stations_file());
+                self.stations = all.into_iter().filter(|t| !t.url.as_ref().is_some_and(|u| hidden.contains(u))).collect();
                 self.show_stations();
             }
             Msg::LocalPaths(paths) => {
@@ -5484,6 +5523,58 @@ impl State {
             }
             Msg::SavedRead(albums, artists)
         });
+        // what the other accounts say you like most: Bandcamp's purchases (the artists bought
+        // from most first), the scrobblers' most played of the last year
+        let s = &self.scrobbling;
+        let (lb, libre, last, last_key) = (s.lb_name.clone(), s.libre_user.clone(), s.last_user.clone(), s.last_key.clone());
+        self.spawn(move || {
+            use nekozame_tunes_core::scrobble::{self, Fm};
+            let mut out: Vec<(String, Option<String>)> = Vec::new();
+            let mut put = |name: String, mbid: Option<String>| {
+                if !name.trim().is_empty() && !out.iter().any(|o| o.0.eq_ignore_ascii_case(name.trim())) {
+                    out.push((name.trim().to_string(), mbid));
+                }
+            };
+            if !lb.is_empty() {
+                for (n, m) in nekozame_tunes_core::lb::top_artists(&lb, 15).unwrap_or_default() {
+                    put(n, m);
+                }
+            }
+            if !last.is_empty() && !last_key.is_empty() {
+                for (n, m) in scrobble::fm_top_artists(&Fm::last(&last_key, ""), &last, 15).unwrap_or_default() {
+                    put(n, m);
+                }
+            }
+            if !libre.is_empty() {
+                for (n, m) in scrobble::fm_top_artists(&Fm::libre(), &libre, 15).unwrap_or_default() {
+                    put(n, m);
+                }
+            }
+            if let Ok(fan) = crate::sources::fan() {
+                let mut counts: Vec<(String, usize)> = Vec::new();
+                for it in fan.collection().unwrap_or_default() {
+                    match counts.iter_mut().find(|c| c.0.eq_ignore_ascii_case(&it.artist)) {
+                        Some(c) => c.1 += 1,
+                        None => counts.push((it.artist, 1)),
+                    }
+                }
+                counts.sort_by(|a, b| b.1.cmp(&a.1));
+                for (n, _) in counts.into_iter().take(20) {
+                    put(n, None);
+                }
+            }
+            Msg::AccountArtists(out)
+        });
+    }
+
+    /// the artists you follow (here or on YouTube Music), picked in what you like: not the ones
+    /// you took away from there yourself
+    fn tastes_from_follows(&mut self) {
+        let names: Vec<(String, Option<String>)> = self.saved.artists.iter().map(|a| (a.name.clone(), None)).collect();
+        if self.tastes.take_in(&names) {
+            self.tastes.save();
+            self.show_tastes();
+        }
     }
 
     /// YouTube Music's liked songs, read (only read): merged with what's here
@@ -5874,13 +5965,14 @@ impl State {
             return;
         }
         let history: Vec<Track> = store::history().into_iter().map(|p| p.track).collect();
-        let mut names: Vec<String> = Vec::new();
+        // the artists you follow first, then the ones you play
+        let mut names: Vec<String> = self.saved.artists.iter().take(12).map(|a| a.name.clone()).collect();
         for t in history.iter().filter(|t| t.kind.is_none() && !t.artist.is_empty()) {
             let a = t.artist.split([',', '&']).next().unwrap_or("").trim().to_string();
             if !a.is_empty() && !names.iter().any(|n| n.eq_ignore_ascii_case(&a)) {
                 names.push(a);
             }
-            if names.len() == 10 {
+            if names.len() >= 22 {
                 break;
             }
         }
@@ -6634,6 +6726,13 @@ impl State {
                 let mine = self.my_stations.iter().any(|m| m.url == t.url);
                 let mut items = vec![item("play", "Play", 14)];
                 items.push(if mine { item("heart-fill", "Remove from your stations", 21) } else { item("heart", "Save to your stations", 20) });
+                if mine && self.my_stations.len() > 1 {
+                    items.push(item("sort", "Move up", 50));
+                    items.push(item("sort", "Move down", 51));
+                }
+                if !mine && self.stations.iter().any(|s| s.url == t.url) {
+                    items.push(item("close", "Hide this station", 52));
+                }
                 if t.url.as_deref().is_some_and(|u| u.starts_with("http")) {
                     items.push(item("share", "Share link", 8));
                 }
@@ -6651,6 +6750,23 @@ impl State {
                 }
                 if list_link(url).is_some() {
                     items.push(item("share", "Share link", 8));
+                }
+                // a podcast: yours moved or let go; one of the starting ones hidden
+                if let Some(feed) = url.strip_prefix("podcast:") {
+                    use nekozame_tunes_core::podcast;
+                    let subs = podcast::subscriptions();
+                    if subs.iter().any(|s| s.feed == feed) {
+                        if subs.len() > 1 {
+                            items.push(item("sort", "Move up", 53));
+                            items.push(item("sort", "Move down", 54));
+                        }
+                        items.push(item("delete", "Unsubscribe", 55));
+                    } else {
+                        items.push(item("podcast", "Subscribe", 57));
+                        if subs.is_empty() && self.pods_query.is_empty() {
+                            items.push(item("close", "Hide this podcast", 56));
+                        }
+                    }
                 }
                 (title.clone(), by.clone(), nekozame_tunes_core::search::list_art(url), items)
             }
@@ -6805,6 +6921,37 @@ impl State {
                     self.show_stations();
                     self.say(crate::i18n::tf("Added {}", &[&name]));
                 }
+            }
+            (Target::Station(t), c @ (50 | 51)) => {
+                if let Some(i) = self.my_stations.iter().position(|m| m.url == t.url) {
+                    let j = if c == 50 { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < self.my_stations.len()) };
+                    if let Some(j) = j {
+                        self.my_stations.swap(i, j);
+                        store::save(&my_stations_file(), &self.my_stations);
+                        self.show_stations();
+                    }
+                }
+            }
+            (Target::Station(t), 52) => {
+                if let Some(u) = t.url.clone() {
+                    let mut hidden: Vec<String> = store::load(&hidden_stations_file());
+                    hidden.push(u);
+                    store::save(&hidden_stations_file(), &hidden);
+                    self.stations.retain(|s| s.url != t.url);
+                    self.show_stations();
+                }
+            }
+            (Target::List(Found::List { url, title, by }), c @ 53..=57) if url.starts_with("podcast:") => {
+                use nekozame_tunes_core::podcast;
+                let feed = &url["podcast:".len()..];
+                match c {
+                    57 => podcast::subscribe(&podcast::Show { title: title.clone(), by: by.clone(), feed: feed.to_string() }),
+                    53 => podcast::move_subscription(feed, true),
+                    54 => podcast::move_subscription(feed, false),
+                    55 => podcast::unsubscribe(feed),
+                    _ => podcast::hide(feed),
+                }
+                self.find_pods(self.pods_query.clone());
             }
             (Target::Station(t), 21) => {
                 self.my_stations.retain(|m| m.url != t.url);

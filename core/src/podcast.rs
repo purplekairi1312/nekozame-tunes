@@ -60,22 +60,72 @@ pub fn unsubscribe(feed: &str) {
     store::save(&subs_file(), &all);
 }
 
+/// a subscription moved one place up (or down) in your list
+pub fn move_subscription(feed: &str, up: bool) {
+    let mut all = subscriptions();
+    let Some(i) = all.iter().position(|x| x.feed == feed) else { return };
+    let j = if up { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < all.len()) };
+    if let Some(j) = j {
+        all.swap(i, j);
+        store::save(&subs_file(), &all);
+    }
+}
+
+fn hidden_file() -> std::path::PathBuf {
+    store::state_dir().join("podcasts-hidden.json")
+}
+
+/// the shows you hid from the ones shown to start with
+pub fn hidden() -> Vec<String> {
+    store::load(&hidden_file())
+}
+
+pub fn hide(feed: &str) {
+    let mut all = hidden();
+    if !all.iter().any(|f| f == feed) {
+        all.push(feed.to_string());
+        store::save(&hidden_file(), &all);
+    }
+}
+
 pub fn find(q: &str) -> Result<Vec<Show>, String> {
     shows_in(&get_json(&format!("https://itunes.apple.com/search?media=podcast&limit=30&term={}", enc(q)))?)
 }
 
-/// the music podcasts most listened to now (Apple's chart), to start from when you follow none
-pub fn top(how_many: usize) -> Result<Vec<Show>, String> {
-    let chart = get_json(&format!("https://itunes.apple.com/us/rss/toppodcasts/limit={how_many}/genre=1310/json"))?;
-    let ids: Vec<&str> = chart["feed"]["entry"].as_array().into_iter().flatten().filter_map(|e| e["id"]["attributes"]["im:id"].as_str()).filter(|i| i.chars().all(|c| c.is_ascii_digit())).collect();
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    // (the chart has no feed addresses: looked up by their numbers, kept in the chart's order)
+/// the music podcasts shown when you follow none: picked by hand (about music itself: its
+/// history, songwriting, albums, genres), not a chart, so nothing gets in by being popular
+/// (charts change daily and carry talk shows of any kind). Apple's numbers, in this order
+const STARTERS: [u64; 19] = [
+    788236947,  // Song Exploder
+    1437402802, // A History of Rock Music in 500 Songs
+    934552872,  // Switched on Pop
+    94793843,   // Sound Opinions
+    120315823,  // Popcast (The New York Times)
+    1880097970, // All Songs Considered (NPR)
+    1311004083, // Broken Record
+    1143845868, // Dissect
+    1443417194, // Strong Songs
+    1635211340, // 60 Songs That Explain the '90s
+    1671021737, // Bandsplain
+    1215386938, // Sticky Notes: The Classical Music Podcast
+    1342674932, // You'll Hear It (jazz)
+    1304192102, // Cocaine & Rhinestones: The History of Country Music
+    1485250501, // The Questlove Show
+    479679002,  // Sodajerker On Songwriting
+    121393815,  // In Our Headphones (KEXP)
+    1481398762, // Dolly Parton's America
+    1855128495, // Rolling Stone Music Now
+];
+
+/// the hand-picked music podcasts, to start from when you follow none
+pub fn starters() -> Result<Vec<Show>, String> {
+    let ids: Vec<String> = STARTERS.iter().map(|i| i.to_string()).collect();
+    // (looked up by their numbers for today's feed addresses, kept in this order)
     let found = get_json(&format!("https://itunes.apple.com/lookup?entity=podcast&id={}", ids.join(",")))?;
     let by_id = |id: &str| found["results"].as_array().into_iter().flatten().find(|r| r["collectionId"].as_u64().map(|n| n.to_string()).as_deref() == Some(id)).cloned();
     let ordered: Vec<serde_json::Value> = ids.iter().filter_map(|i| by_id(i)).collect();
-    shows_in(&serde_json::json!({"results": ordered}))
+    let gone = hidden();
+    Ok(shows_in(&serde_json::json!({"results": ordered}))?.into_iter().filter(|s| !gone.contains(&s.feed)).collect())
 }
 
 fn shows_in(v: &serde_json::Value) -> Result<Vec<Show>, String> {
@@ -150,13 +200,13 @@ impl Source for Podcasts {
     fn label(&self) -> String {
         crate::tr!("Podcasts").into()
     }
-    /// nothing asked: your subscriptions (or, with none, Apple's top music podcasts); an address: that feed; else Apple's podcast search
+    /// nothing asked: your subscriptions (or, with none, hand-picked music podcasts); an address: that feed; else Apple's podcast search
     fn search(&self, q: &str) -> Result<Vec<Found>, String> {
         let q = q.trim();
         let shows = if q.is_empty() {
-            // (none followed yet: the most listened to music podcasts, as examples)
+            // (none followed yet: hand-picked music podcasts, as examples)
             let yours = subscriptions();
-            if yours.is_empty() { top(20).unwrap_or_default() } else { yours }
+            if yours.is_empty() { starters().unwrap_or_default() } else { yours }
         } else if web_url(q) {
             vec![Show { title: q.to_string(), by: String::new(), feed: q.to_string() }]
         } else {

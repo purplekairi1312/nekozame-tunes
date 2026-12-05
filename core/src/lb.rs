@@ -34,3 +34,12 @@ pub(crate) fn get(url: &str) -> Result<Value, String> {
     }
     Err("ListenBrainz: too busy".into())
 }
+
+/// a user's most played artists on ListenBrainz (their name and MusicBrainz id), the last year
+pub fn top_artists(user: &str, how_many: usize) -> Result<Vec<(String, Option<String>)>, String> {
+    let v = get(&format!("https://api.listenbrainz.org/1/stats/user/{}/artists?range=year&count={how_many}", crate::mb::enc(user)))?;
+    Ok(v["payload"]["artists"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|x| Some((x["artist_name"].as_str()?.to_string(), x["artist_mbid"].as_str().map(str::to_string)))).collect())
+        .unwrap_or_default())
+}

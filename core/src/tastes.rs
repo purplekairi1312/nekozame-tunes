@@ -33,6 +33,9 @@ pub struct Tastes {
     /// the question was asked once (first start)
     #[serde(default)]
     pub asked: bool,
+    /// artists you took away yourself: not picked again from what you follow or play
+    #[serde(default)]
+    pub dropped: Vec<String>,
 }
 
 fn file() -> std::path::PathBuf {
@@ -49,9 +52,47 @@ impl Tastes {
     /// a taste added (once)
     pub fn add(&mut self, t: Taste) {
         self.hidden.retain(|h| !h.eq_ignore_ascii_case(&t.name));
+        if t.kind == "artist" {
+            self.dropped.retain(|d| !d.eq_ignore_ascii_case(&t.name));
+        }
         if !self.picked.iter().any(|p| p.kind == t.kind && p.name.eq_ignore_ascii_case(&t.name)) {
             self.picked.push(t);
         }
+    }
+    /// artists you follow or play most (here or on an account), picked: not the ones you took
+    /// away yourself. Whether any was new
+    pub fn take_in(&mut self, artists: &[(String, Option<String>)]) -> bool {
+        let mut any = false;
+        for (name, mbid) in artists {
+            let name = name.trim();
+            if name.is_empty() || self.dropped.iter().any(|d| d.eq_ignore_ascii_case(name)) {
+                continue;
+            }
+            match self.picked.iter_mut().find(|p| p.kind == "artist" && p.name.eq_ignore_ascii_case(name)) {
+                Some(p) => {
+                    if p.mbid.is_none() && mbid.is_some() {
+                        p.mbid = mbid.clone();
+                        any = true;
+                    }
+                }
+                None => {
+                    self.picked.push(Taste { kind: "artist".into(), name: name.to_string(), mbid: mbid.clone() });
+                    any = true;
+                }
+            }
+        }
+        any
+    }
+    /// an artist taken away (not picked again by itself)
+    pub fn drop_artist(&mut self, name: &str) {
+        self.picked.retain(|p| !(p.kind == "artist" && p.name.eq_ignore_ascii_case(name)));
+        if !self.dropped.iter().any(|d| d.eq_ignore_ascii_case(name)) {
+            self.dropped.push(name.trim().to_string());
+        }
+    }
+    /// an artist no longer followed: no longer picked (they may be picked again)
+    pub fn unpick_artist(&mut self, name: &str) {
+        self.picked.retain(|p| !(p.kind == "artist" && p.name.eq_ignore_ascii_case(name)));
     }
     /// another file's added to these: nothing taken away
     pub fn absorb(&mut self, other: &Tastes) {
@@ -61,6 +102,11 @@ impl Tastes {
         for h in &other.hidden {
             if !self.hidden.iter().any(|x| x.eq_ignore_ascii_case(h)) {
                 self.hidden.push(h.clone());
+            }
+        }
+        for d in &other.dropped {
+            if !self.dropped.iter().any(|x| x.eq_ignore_ascii_case(d)) {
+                self.dropped.push(d.clone());
             }
         }
         self.asked |= other.asked;
@@ -294,4 +340,22 @@ pub fn for_you(genres: &[String], artists: &[Taste], played: &[String], how_many
     }
     out.truncate(how_many);
     out
+}
+
+#[cfg(test)]
+mod picked_tests {
+    use super::*;
+
+    #[test]
+    fn followed_artists_are_picked_unless_taken_away() {
+        let mut t = Tastes::default();
+        assert!(t.take_in(&[("Tim Hecker".into(), None), ("Grouper".into(), Some("id".into()))]));
+        assert_eq!(t.picked.len(), 2);
+        assert!(!t.take_in(&[("tim hecker".into(), None)]));
+        t.drop_artist("Grouper");
+        assert!(!t.take_in(&[("Grouper".into(), None)]));
+        assert_eq!(t.picked.len(), 1);
+        t.add(Taste { kind: "artist".into(), name: "Grouper".into(), mbid: None });
+        assert!(t.dropped.is_empty());
+    }
 }

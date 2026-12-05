@@ -1,0 +1,5 @@
+- "What do you like?" picks the artists you like by itself, all the time: the ones you follow (here or on YouTube Music), the ones you bought from most on Bandcamp, and your most played on ListenBrainz, Last.fm or Libre.fm
+- Following an artist picks them there too; unfollowing takes them off. An artist you take away there yourself stays away
+- Radio: your stations can be moved up and down (⋮ on a station), and the guide's stations can be hidden
+- Podcasts: yours can be moved up and down and unsubscribed from their ⋮ menu; the starting ones can be hidden
+- The podcasts shown before you subscribe to any are now a hand-picked list of shows about music, not Apple's daily chart
