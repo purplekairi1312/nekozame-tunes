@@ -273,6 +273,9 @@ export component SearchPage inherits Rectangle {
 
 export component LibraryPage inherits Rectangle {
     property <bool> finding;
+    // how far the songs are scrolled down: the playlists' shelf above them goes away as much
+    // (scrolled back to the top, it's back)
+    property <length> scrolled;
     VerticalLayout {
         Top {
             title: @tr("Library");
@@ -283,7 +286,7 @@ export component LibraryPage inherits Rectangle {
         }
         // the playlists, a shelf of their own
         Flickable {
-            height: plrow.preferred-height;
+            height: max(0px, plrow.preferred-height - root.scrolled);
             content-width: plrow.preferred-width;
             content-height: self.height;
             interactive: plrow.preferred-width > self.width;
@@ -451,12 +454,15 @@ export component LibraryPage inherits Rectangle {
             }
         }
         if App.lib-rows.length == 0: Empty {
+            init => { root.scrolled = 0px; }
             vertical-stretch: 1;
             icon: App.lib-filter == 1 ? "heart" : App.lib-filter == 2 ? "download" : App.lib-filter == 5 ? "person" : "note";
             text: App.lib-empty;
         }
         if App.lib-rows.length > 0: ListView {
             vertical-stretch: 1;
+            init => { root.scrolled = 0px; }
+            changed viewport-y => { root.scrolled = max(0px, -self.viewport-y); }
             for r[i] in App.lib-rows: SongRow {
                 item: r;
                 init => { App.need-art(5, i); }

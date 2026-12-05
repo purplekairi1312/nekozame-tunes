@@ -1,0 +1,4 @@
+- Library: the playlists' row at the top slides away as you scroll the songs down, and comes back at the top
+- Library: what you bought on Bandcamp is in the library (All, and "Bought" in the "From" row)
+- Library: songs you liked that are plain YouTube uploads show under YouTube, not YouTube Music
+- SoundCloud songs show SoundCloud as their source (they were under Subsonic)
