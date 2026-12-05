@@ -149,6 +149,9 @@ struct Look {
     /// the library's order: 0 recent, 1 title, 2 artist
     #[serde(default)]
     lib_sort: i32,
+    /// the library shown as albums (its songs gathered by album), not songs
+    #[serde(default)]
+    lib_albums: bool,
     /// how see-through the glass over the background is, 0 (hardly) to 1 (very)
     #[serde(default = "see_through")]
     transparency: f32,
@@ -580,6 +583,7 @@ pub enum Msg {
     /// every song you bought on Bandcamp, for the library
     Bought(Vec<Track>),
     SetLibPlace(i32),
+    SetLibAlbums(bool),
     YouTubeLists(Result<Vec<Playlist>, String>),
     Synced(String, Result<String, String>),
     Search(String),
@@ -626,7 +630,12 @@ struct State {
     setup: Setup,
     first: bool,
     ticked: Vec<bool>,
+    /// what Search looks through: a kind (6 all, 0 songs, 5 artists, 1 albums, 2 playlists) on
+    /// YouTube Music, or one place (3 files, 4 podcasts, 7 YouTube, 10+ another source)
     kind: i32,
+    /// the kind picked on its own row, kept while a place is picked: that place's results
+    /// are kept to it (songs, or albums and playlists)
+    want: i32,
     query: String,
     searches: u64,
     results: Vec<Found>,
@@ -709,6 +718,8 @@ struct State {
     lib_places: Vec<&'static str>,
     /// the songs you bought on Bandcamp (read at start, with a login)
     bought: Vec<Track>,
+    /// the library's albums when it's shown as albums: name, artist, songs
+    lib_album_list: Vec<(String, String, Vec<Track>)>,
     lib_query: String,
     lib: Vec<Track>,
     downloads: Vec<Track>,
@@ -940,6 +951,7 @@ pub fn connect(ui: &AppWindow, tx: &Sender<Msg>) {
     on!(on_set_lib_filter, |i| Msg::SetLibFilter(i));
     on!(on_set_lib_place, |i| Msg::SetLibPlace(i));
     on!(on_set_lib_sort, |i| Msg::SetLibSort(i));
+    on!(on_set_lib_albums, |b| Msg::SetLibAlbums(b));
     on!(on_lib_search, |q| Msg::LibSearch(q.to_string()));
     on!(on_lib_shuffle, Msg::LibShuffle);
     on!(on_pick_lib, |i| Msg::PickLib(i as usize));
@@ -1495,6 +1507,7 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
         first,
         ticked,
         kind: if setup.on("youtube") { 0 } else { 3 },
+        want: 0,
         setup,
         query: String::new(),
         searches: 0,
@@ -1551,6 +1564,7 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
         lib_place: None,
         lib_places: Vec::new(),
         bought: Vec::new(),
+        lib_album_list: Vec::new(),
         lib_query: String::new(),
         lib: Vec::new(),
         downloads: Vec::new(),
@@ -1946,6 +1960,7 @@ impl State {
         crate::water::CALMED.store(calm, std::sync::atomic::Ordering::Relaxed);
         let (levelling, crossfade, lib_sort, lib_filter) = (self.look.levelling, self.look.crossfade, self.look.lib_sort, self.lib_filter);
         let spine_off = self.look.spine_off;
+        let lib_albums = self.look.lib_albums;
         let (hifi, mono) = (self.look.hifi, self.look.mono);
         let transparency = self.look.transparency;
         let colours = self.look.colours;
@@ -1967,7 +1982,8 @@ impl State {
             let app = ui.global::<App>();
             app.set_setup(first);
             app.set_choices(model(choices));
-            app.set_kind(kind);
+            app.set_kind(if is_place(kind) { 0 } else { kind });
+            app.set_place(if is_place(kind) { kind } else { -1 });
             app.set_chips(model(chips));
             app.set_places(model(places));
             app.set_language(language);
@@ -2002,6 +2018,7 @@ impl State {
             ui.global::<crate::Theme>().set_glass_alpha(glass_alpha(transparency));
             app.set_crossfade(crossfade);
             app.set_lib_sort(lib_sort);
+            app.set_lib_albums(lib_albums);
             app.set_lib_filter(lib_filter);
             app.set_spine_on(!spine_off);
             app.set_repeat_mode(repeat);
@@ -2028,6 +2045,15 @@ impl State {
         self.show_tastes();
     }
 
+    /// Search's two rows as they are: the kind picked, and the place picked (or none)
+    fn kind_ui(&self) {
+        let (kind, place) = if is_place(self.kind) { (self.want, self.kind) } else { (self.kind, -1) };
+        self.ui(move |ui| {
+            ui.global::<App>().set_kind(kind);
+            ui.global::<App>().set_place(place);
+        });
+    }
+
     fn show_results(&self) {
         if self.kind == 5 {
             let lines: Vec<RowData> = self.artists_found.iter().map(|f| RowData { title: f.name.clone().into(), sub: crate::i18n::t("Artist").into(), right: "".into(), tag: "".into(), kind: 3, current: false, liked: false, src: "", ai: false, q: "".into() }).collect();
@@ -2035,7 +2061,29 @@ impl State {
             self.ui(move |ui| ui.global::<App>().set_results(rows(lines)));
             return;
         }
-        let found = if self.kind == 3 { self.local_found() } else { self.results.clone() };
+        let mut found = if self.kind == 3 { self.local_found() } else { self.results.clone() };
+        // a place's results kept to the kind picked: its songs, or its albums and playlists
+        // (your files' albums: their songs gathered by album)
+        // (not podcasts: they're shows, whatever kind is picked)
+        if is_place(self.kind) && self.kind != 4 {
+            match self.want {
+                0 => found.retain(|f| matches!(f, Found::Song(_))),
+                1 | 2 if self.kind == 3 => {
+                    let mut albums: Vec<(String, String)> = Vec::new();
+                    for f in &found {
+                        if let Found::Song(t) = f
+                            && !t.album.is_empty()
+                            && !albums.iter().any(|a| a.0 == t.album)
+                        {
+                            albums.push((t.album.clone(), t.artist.clone()));
+                        }
+                    }
+                    found = albums.into_iter().map(|(a, by)| Found::List { url: format!("local:album:{a}"), title: a, by }).collect();
+                }
+                1 | 2 => found.retain(|f| matches!(f, Found::List { .. })),
+                _ => {}
+            }
+        }
         let current = self.current().map(|t| t.key());
         let lines: Vec<RowData> = found
             .iter()
@@ -2885,6 +2933,8 @@ impl State {
                 self.next_login();
                 self.first = false;
                 self.kind = if self.setup.on("youtube") { 0 } else { 3 };
+                self.want = 0;
+                self.kind_ui();
                 self.build_sources();
                 self.load_home();
                 if self.setup.on("files") {
@@ -2927,8 +2977,22 @@ impl State {
                 self.search();
             }
             Msg::Kind(k) => {
-                self.kind = k;
-                self.ui(move |ui| ui.global::<App>().set_kind(k));
+                if is_place(k) {
+                    // a place: on (the kind picked stays, and keeps its results to it); the
+                    // one on tapped again: off, back to the kind on YouTube Music
+                    self.kind = if self.kind == k { self.want } else { k };
+                } else {
+                    self.want = k;
+                    // (a place has no artists of its own: Artists is YouTube Music's)
+                    if is_place(self.kind) && k != 5 {
+                        self.kind_ui();
+                        self.show_results();
+                        return;
+                    }
+                    self.kind = k;
+                }
+                self.kind_ui();
+                let k = self.kind;
                 if k == 3 && self.local.is_empty() {
                     self.scan();
                 }
@@ -3683,6 +3747,12 @@ impl State {
                 self.bought = songs;
                 self.show_library();
             }
+            Msg::SetLibAlbums(on) => {
+                self.look.lib_albums = on;
+                store::save(&look_file(), &self.look);
+                self.ui(move |ui| ui.global::<App>().set_lib_albums(on));
+                self.show_library();
+            }
             Msg::SetLibPlace(i) => {
                 // (the one on again: all of them)
                 let pick = self.lib_places.get(i.max(0) as usize).copied();
@@ -3709,9 +3779,22 @@ impl State {
                     if let Some(name) = self.lib_artists.get(i).cloned() {
                         self.open_artist(&name);
                     }
+                } else if self.look.lib_albums && self.lib_filter != 4 {
+                    // an album: its songs, as an album page
+                    if let Some((album, artist, songs)) = self.lib_album_list.get(i).cloned() {
+                        let n = songs.len().to_string();
+                        let cover = songs.iter().find_map(|t| arts_of(t, &self.mb).into_iter().next());
+                        let items = songs.into_iter().map(Found::Song).collect();
+                        let sub = if artist.is_empty() { crate::i18n::tf("{} songs", &[&n]) } else { format!("{artist} · {}", crate::i18n::tf("{} songs", &[&n])) };
+                        self.push_detail(Detail::List { title: album, sub, url: String::new(), by: artist, items, cover, playlist: None, busy: false });
+                    }
                 } else if i < self.lib.len() {
                     self.replace(self.lib.clone(), i);
                 }
+            }
+            Msg::LibMenu(i) if self.look.lib_albums && self.lib_filter != 4 => {
+                // (an album held: the same as tapped)
+                let _ = self.tx.send(Msg::PickLib(i));
             }
             Msg::LibMenu(i) => {
                 if let Some(t) = self.lib.get(i).cloned() {
@@ -4555,7 +4638,8 @@ impl State {
             Msg::Explore(q) => {
                 if !(0..=2).contains(&self.kind) {
                     self.kind = 0;
-                    self.ui(|ui| ui.global::<App>().set_kind(0));
+                    self.want = 0;
+                    self.kind_ui();
                 }
                 self.ui(|ui| {
                     ui.global::<App>().set_sheet_open(false);
@@ -7227,6 +7311,44 @@ impl State {
             _ => {}
         }
         let current = self.current().map(|t| t.key());
+        // as albums (not History: that's an order of plays): the songs gathered by album and
+        // artist, in the order their first song comes; songs without an album left out
+        if self.look.lib_albums && self.lib_filter != 4 {
+            let mut groups: Vec<(String, String, Vec<Track>)> = Vec::new();
+            for t in all.iter().filter(|t| !t.album.trim().is_empty()) {
+                let artist = t.artist.split([',', '&']).next().unwrap_or("").trim().to_string();
+                match groups.iter_mut().find(|g| g.0.eq_ignore_ascii_case(&t.album) && g.1.eq_ignore_ascii_case(&artist)) {
+                    Some(g) => g.2.push(t.clone()),
+                    None => groups.push((t.album.clone(), artist, vec![t.clone()])),
+                }
+            }
+            match self.look.lib_sort {
+                1 => groups.sort_by_key(|g| g.0.to_lowercase()),
+                2 => groups.sort_by(|a, b| (a.1.to_lowercase(), a.0.to_lowercase()).cmp(&(b.1.to_lowercase(), b.0.to_lowercase()))),
+                _ => {}
+            }
+            // (an album's songs in its own order, when they say their number)
+            for g in &mut groups {
+                g.2.sort_by_key(|t| t.number.unwrap_or(u32::MAX));
+            }
+            let lines: Vec<RowData> = groups
+                .iter()
+                .map(|(album, artist, songs)| {
+                    let n = songs.len();
+                    let count = if n == 1 { crate::i18n::t("1 song") } else { crate::i18n::tf("{} songs", &[&n.to_string()]) };
+                    let sub = if artist.is_empty() { count } else { format!("{artist} · {count}") };
+                    let playing = songs.iter().any(|t| Some(t.key()) == current);
+                    RowData { title: album.into(), sub: sub.into(), right: "".into(), tag: "".into(), kind: 2, current: playing, liked: false, src: "", ai: false, q: "".into() }
+                })
+                .collect();
+            self.set_arts(5, groups.iter().map(|g| g.2.iter().find_map(|t| arts_of(t, &self.mb).into_iter().next()).into_iter().collect()).collect());
+            let empty: SharedString = crate::i18n::t(if self.lib_query.is_empty() { "Albums of the songs here show up here." } else { "Nothing found" }).into();
+            self.ui(move |ui| ui.global::<App>().set_lib_empty(empty));
+            self.lib = all;
+            self.lib_album_list = groups;
+            self.ui(move |ui| ui.global::<App>().set_lib_rows(rows(lines)));
+            return;
+        }
         let lines: Vec<RowData> = all.iter().map(|t| song_row(t, Some(t.key()) == current, &self.likes)).collect();
         self.set_arts(5, all.iter().map(|t| arts_of(t, &self.mb)).collect());
         let empty = match self.lib_filter {
@@ -7672,6 +7794,10 @@ impl State {
         let q = self.on_air.replace(" - ", " ");
         self.query = q.clone();
         self.kind = if self.setup.on("youtube") { 0 } else { self.kind };
+        if !is_place(self.kind) {
+            self.want = self.kind;
+        }
+        self.kind_ui();
         let k = self.kind;
         self.details.clear();
         self.show_detail();
@@ -7954,6 +8080,11 @@ fn storage_parts() -> Vec<(&'static str, u64, bool)> {
         ("Winamp skins", skins, false),
         ("Your settings, playlists, likes and history", all.saturating_sub(milk + waves + looked + skins), false),
     ]
+}
+
+/// whether a search mode is a place (files, podcasts, plain YouTube, another source), not a kind
+fn is_place(kind: i32) -> bool {
+    matches!(kind, 3 | 4 | 7) || kind >= 10
 }
 
 /// the library's places: its name, its chip's words, its icon (in the chips' order)

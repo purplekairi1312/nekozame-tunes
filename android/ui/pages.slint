@@ -131,7 +131,7 @@ export component SearchPage inherits Rectangle {
             padding-bottom: Theme.s2;
             Field {
                 search: true;
-                placeholder: App.kind == 4 ? @tr("Podcasts") : App.kind == 5 ? @tr("Artists") : @tr("Songs, artists, albums");
+                placeholder: App.place == 4 ? @tr("Podcasts") : App.kind == 5 && App.place < 0 ? @tr("Artists") : @tr("Songs, artists, albums");
                 text <=> App.query;
                 accepted(q) => { App.search(q); }
                 edited(q) => {
@@ -163,34 +163,32 @@ export component SearchPage inherits Rectangle {
             }
         }
         // one place only, on a row of its own: these aren't kinds of thing, they're where to look
-        if App.places.length > 0: HorizontalLayout {
-            padding-left: Theme.s4;
-            spacing: Theme.s2;
+        // (its words scroll with the chips: nothing is cut off beside them, only at the screen's edge)
+        if App.places.length > 0: Flickable {
             height: 44px;
-            VerticalLayout {
-                alignment: center;
-                Text {
-                    text: @tr("Only in");
-                    font-size: Theme.t-caption;
-                    font-weight: 700;
-                    color: Theme.ink2;
-                }
-            }
-            Flickable {
-                content-width: placerow.preferred-width;
-                content-height: self.height;
-                interactive: placerow.preferred-width > self.width;
-                placerow := HorizontalLayout {
-                    padding-right: Theme.s4;
-                    padding-top: 6px;
-                    padding-bottom: 6px;
-                    spacing: Theme.s2;
-                    for c in App.places: Chip {
-                        text: c.label;
-                        icon: c.icon;
-                        on: App.kind == c.code;
-                        clicked => { App.set-kind(c.code); }
+            content-width: placerow.preferred-width;
+            content-height: self.height;
+            interactive: placerow.preferred-width > self.width;
+            placerow := HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: Theme.s2;
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: @tr("Only in");
+                        font-size: Theme.t-caption;
+                        font-weight: 700;
+                        color: Theme.ink2;
                     }
+                }
+                for c in App.places: Chip {
+                    text: c.label;
+                    icon: c.icon;
+                    on: App.place == c.code;
+                    clicked => { App.set-kind(c.code); }
                 }
             }
         }
@@ -218,11 +216,13 @@ export component SearchPage inherits Rectangle {
                 held => { App.result-menu(i); }
             }
         }
-        if !root.searched: Flickable {
+        if !root.searched: homef := Flickable {
             vertical-stretch: 1;
             content-height: home.preferred-height;
             content-width: self.width;
+            // (as wide as the page: its headings and rows aren't cut short)
             home := VerticalLayout {
+                width: homef.width;
                 padding-bottom: Room.bottom;
                 spacing: Theme.s2;
                 if App.recent.length > 0: VerticalLayout {
@@ -232,6 +232,7 @@ export component SearchPage inherits Rectangle {
                     }
                     Flickable {
                         height: 40px;
+                        max-width: 100000px;
                         content-width: rr.preferred-width;
                         content-height: self.height;
                         interactive: rr.preferred-width > self.width;
@@ -285,8 +286,11 @@ export component LibraryPage inherits Rectangle {
             }
         }
         // the playlists, a shelf of their own
+        // (scrolled down at all: away in one move, not cut through bit by bit; back at the top)
         Flickable {
-            height: max(0px, plrow.preferred-height - root.scrolled);
+            height: root.scrolled > 4px ? 0px : plrow.preferred-height;
+            opacity: root.scrolled > 4px ? 0 : 1;
+            animate height, opacity { duration: 200ms; easing: ease-in-out; }
             content-width: plrow.preferred-width;
             content-height: self.height;
             interactive: plrow.preferred-width > self.width;
@@ -365,34 +369,31 @@ export component LibraryPage inherits Rectangle {
             }
         }
         // where they come from, on a row of its own (as in Search): tap one for its songs only
-        if App.lib-places.length > 1 && App.lib-filter != 5: HorizontalLayout {
-            padding-left: Theme.s4;
-            spacing: Theme.s2;
+        if App.lib-places.length > 1 && App.lib-filter != 5: Flickable {
             height: 44px;
-            VerticalLayout {
-                alignment: center;
-                Text {
-                    text: @tr("From");
-                    font-size: Theme.t-caption;
-                    font-weight: 700;
-                    color: Theme.ink2;
-                }
-            }
-            Flickable {
-                content-width: libplaces.preferred-width;
-                content-height: self.height;
-                interactive: libplaces.preferred-width > self.width;
-                libplaces := HorizontalLayout {
-                    padding-right: Theme.s4;
-                    padding-top: 6px;
-                    padding-bottom: 6px;
-                    spacing: Theme.s2;
-                    for c in App.lib-places: Chip {
-                        text: c.label;
-                        icon: c.icon;
-                        on: App.lib-place == c.code;
-                        clicked => { App.set-lib-place(c.code); }
+            content-width: libplaces.preferred-width;
+            content-height: self.height;
+            interactive: libplaces.preferred-width > self.width;
+            libplaces := HorizontalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: Theme.s2;
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: @tr("From");
+                        font-size: Theme.t-caption;
+                        font-weight: 700;
+                        color: Theme.ink2;
                     }
+                }
+                for c in App.lib-places: Chip {
+                    text: c.label;
+                    icon: c.icon;
+                    on: App.lib-place == c.code;
+                    clicked => { App.set-lib-place(c.code); }
                 }
             }
         }
@@ -401,7 +402,7 @@ export component LibraryPage inherits Rectangle {
             padding-right: Theme.s2;
             height: 48px;
             Text {
-                text: @tr("{n} song" | "{n} songs" % App.lib-rows.length);
+                text: App.lib-albums && App.lib-filter != 4 && App.lib-filter != 5 ? @tr("{n} album" | "{n} albums" % App.lib-rows.length) : @tr("{n} song" | "{n} songs" % App.lib-rows.length);
                 font-size: Theme.t-caption;
                 font-weight: 700;
                 color: Theme.ink2;
@@ -412,6 +413,11 @@ export component LibraryPage inherits Rectangle {
             if App.folders.length > 0 && (App.lib-filter == 0 || App.lib-filter == 3): IconButton {
                 icon: "folder";
                 clicked => { App.folders-open = true; }
+            }
+            // songs or albums (not for History, an order of plays, nor Artists)
+            if App.lib-filter != 4 && App.lib-filter != 5: IconButton {
+                icon: App.lib-albums ? "note" : "album";
+                clicked => { App.set-lib-albums(!App.lib-albums); }
             }
             IconButton {
                 icon: "shuffle";

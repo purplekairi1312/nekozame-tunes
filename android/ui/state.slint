@@ -308,6 +308,8 @@ export global App {
     // ---- Search
     in-out property <string> query;
     in property <int> kind;
+    // the place Search is kept to (its own row), -1 none
+    in property <int> place: -1;
     in property <[ChipItem]> chips;
     // the places a search can be kept to (plain YouTube, Bandcamp, your servers, podcasts, files)
     in property <[ChipItem]> places;
@@ -332,6 +334,9 @@ export global App {
     in property <[ChipItem]> lib-places;
     in property <int> lib-place: -1;
     callback set-lib-place(int);
+    // the library shown as albums, not songs
+    in property <bool> lib-albums;
+    callback set-lib-albums(bool);
     in property <int> lib-sort;
     in property <[Row]> lib-rows;
     in property <string> lib-empty;

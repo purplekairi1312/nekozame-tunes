@@ -542,6 +542,8 @@ export component TileShelf inherits Flickable {
     callback tapped(int);
     callback held(int);
     height: row.preferred-height;
+    // (as wide as the page however few tiles it has: a heading above isn't squeezed to them)
+    max-width: 100000px;
     content-width: row.preferred-width;
     content-height: self.height;
     interactive: row.preferred-width > self.width;

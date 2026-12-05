@@ -1,0 +1,6 @@
+- Library: the playlists' row goes away in one smooth move when you scroll the songs, instead of being cut through
+- Library's "From" row and Search's "Only in" row: the words scroll with the chips, so nothing gets cut off beside them
+- Library: the album button beside shuffle shows the library as albums (its songs gathered by album); tap one for its songs
+- Search: a source (Files, Bandcamp, YouTube…) and a kind (Songs, Albums, Playlists, All) can be picked together
+- Motion (Parallax, Depth) moves the Gradient background with the phone's tilt too, not only the picture
+- Search: "Searched recently" and "Played recently" aren't cut short any more

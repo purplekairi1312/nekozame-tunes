@@ -62,6 +62,8 @@ fn apply(ui: &AppWindow) {
                 if (app.get_tilt_x() - x).abs() > 0.01 || (app.get_tilt_y() - y).abs() > 0.01 {
                     app.set_tilt_x(x);
                     app.set_tilt_y(y);
+                    // (the gradient is drawn under the window: drawn again for the new tilt)
+                    ui.window().request_redraw();
                 }
             }
             // (a Winamp skin's window moves whatever the background does)

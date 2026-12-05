@@ -28,6 +28,8 @@ uniform vec3 base;
 uniform vec3 c1;
 uniform vec3 c2;
 uniform vec3 c3;
+// how far the phone's tilt moves the gradient (Settings, Motion), as a part of the screen
+uniform vec2 shift;
 out vec4 colour;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -41,7 +43,7 @@ void main() {
     // a gradient of the app's colours as they are now (the paper, the fill, the two others:
     // they follow the cover that plays, or the phone's own colours): soft lights drifting on a
     // page bent like silk, fine bright folds over it
-    vec2 uv = gl_FragCoord.xy / size;
+    vec2 uv = gl_FragCoord.xy / size - shift;
     float aspect = size.x / size.y;
     vec2 p = vec2(uv.x * aspect, uv.y);
     float s = t * 0.06;
@@ -105,6 +107,7 @@ struct Under {
     dark: Option<glow::UniformLocation>,
     colours: [Option<glow::UniformLocation>; 4],
     alpha: Option<glow::UniformLocation>,
+    shift: Option<glow::UniformLocation>,
 }
 
 thread_local! {
@@ -218,8 +221,9 @@ fn make(gl: glow::Context) -> Option<Under> {
         let dark = gl.get_uniform_location(program, "dark");
         let colours = ["base", "c1", "c2", "c3"].map(|n| gl.get_uniform_location(program, n));
         let alpha = gl.get_uniform_location(program, "alpha");
+        let shift = gl.get_uniform_location(program, "shift");
         let calm = make_calm(&gl);
-        Some(Under { calm, gl, program, size, t, dark, colours, alpha })
+        Some(Under { calm, gl, program, size, t, dark, colours, alpha, shift })
     }
 }
 
@@ -273,6 +277,13 @@ fn draw(ui: &AppWindow) {
             u.gl.uniform_2_f32(u.size.as_ref(), size.width as f32, size.height as f32);
             u.gl.uniform_1_f32(u.t.as_ref(), CLOCK.with(|c| c.get()));
             u.gl.uniform_1_f32(u.dark.as_ref(), if ui.get_dark_now() { 1.0 } else { 0.0 });
+            // (moved with the phone's tilt as the picture is: Parallax a little, Depth more)
+            let drift = match app.get_motion() {
+                1 => 0.03,
+                2 => 0.06,
+                _ => 0.0,
+            };
+            u.gl.uniform_2_f32(u.shift.as_ref(), drift * app.get_tilt_x(), drift * app.get_tilt_y());
             // the app's colours as they are now (the two that aren't the theme's own made
             // negatives here with Inverted colours)
             let theme = ui.global::<crate::Theme>();
