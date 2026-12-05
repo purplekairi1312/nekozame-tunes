@@ -1150,68 +1150,6 @@ export component PlayerSheet inherits Rectangle {
                                 y: (parent.height - self.height) / 2;
                             }
                         }
-                        // the album, the year, the genres: those that are known
-                        // (each tapped: the album opened; albums of that year, of that genre)
-                        if App.now-album != "" || App.now-genres != "": Rectangle {
-                          height: 22px;
-                          clip: true;
-                          // (a line too long for its room goes slowly from end to end and back,
-                          // resting at each; one that fits stays in the middle)
-                          property <length> room: root.width - App.inset-left - App.inset-right - 2 * Theme.s2 - 4 * Theme.touch - 8px;
-                          property <length> all: am.preferred-width + ym.preferred-width + gm.preferred-width;
-                          property <length> over: max(0px, self.all - self.room);
-                          property <float> turn: self.over > 0 ? mod(animation-tick() / 1ms, 12000) / 12000 : 0;
-                          HorizontalLayout {
-                            x: parent.over > 0 ? -parent.over * clamp((1 - cos(parent.turn * 360deg)) * 0.7 - 0.2, 0, 1) : (parent.width - self.width) / 2;
-                            width: parent.all;
-                            alignment: start;
-                            spacing: 0px;
-                            height: 22px;
-                            if App.now-album != "": Rectangle {
-                                width: am.preferred-width;
-                                al := Text {
-                                    width: parent.width;
-                                    height: parent.height;
-                                    text: App.now-album;
-                                    font-size: Theme.t-caption;
-                                    font-weight: 700;
-                                    color: alta.pressed ? Theme.accent : Theme.ink2;
-                                    vertical-alignment: center;
-                                }
-                                alta := TouchArea {
-                                    clicked => { App.now-album-tap(); }
-                                }
-                            }
-                            if App.now-album != "" && App.now-year != "": Rectangle {
-                                width: yt.preferred-width;
-                                yt := Text {
-                                    height: parent.height;
-                                    text: " · " + App.now-year;
-                                    font-size: Theme.t-caption;
-                                    font-weight: 700;
-                                    color: yta.pressed ? Theme.accent : Theme.ink2;
-                                    vertical-alignment: center;
-                                }
-                                yta := TouchArea {
-                                    clicked => { App.explore((App.now-genre-list.length > 0 ? "genre:" + App.now-genre-list[0] + " " : "") + "year:" + App.now-year); }
-                                }
-                            }
-                            for g[i] in App.now-genre-list: Rectangle {
-                                width: gt.preferred-width;
-                                gt := Text {
-                                    height: parent.height;
-                                    text: (i > 0 ? ", " : App.now-album != "" ? " · " : "") + g;
-                                    font-size: Theme.t-caption;
-                                    font-weight: 700;
-                                    color: gta.pressed ? Theme.accent : Theme.ink2;
-                                    vertical-alignment: center;
-                                }
-                                gta := TouchArea {
-                                    clicked => { App.explore("genre:" + g); }
-                                }
-                            }
-                        }
-                        }
                     }
                 }
                 IconButton {
@@ -1221,6 +1159,66 @@ export component PlayerSheet inherits Rectangle {
                 IconButton {
                     icon: "more";
                     clicked => { App.player-menu(); }
+                }
+            }
+            // the album, the year, the genres: those that are known, on a line of their own under
+            // the top's buttons (each tapped: the album opened; albums of that year, of that
+            // genre). Too long for the screen: the album's name ends in "…", never cut mid-letter
+            if (App.now-album != "" || App.now-genres != "") && !App.lyrics-mode: root-album-room := Rectangle {
+                height: 22px;
+                property <length> room: self.width - 2 * Theme.s4;
+                property <length> tail: ym.preferred-width + gm.preferred-width;
+                property <length> album-room: max(0px, min(am.preferred-width, self.room - self.tail));
+                HorizontalLayout {
+                    x: (parent.width - self.width) / 2;
+                    width: parent.album-room + parent.tail;
+                    alignment: start;
+                    spacing: 0px;
+                    height: 22px;
+                    if App.now-album != "": Rectangle {
+                        width: root-album-room.album-room;
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: App.now-album;
+                            overflow: elide;
+                            font-size: Theme.t-caption;
+                            font-weight: 700;
+                            color: alta.pressed ? Theme.accent : Theme.ink2;
+                            vertical-alignment: center;
+                        }
+                        alta := TouchArea {
+                            clicked => { App.now-album-tap(); }
+                        }
+                    }
+                    if App.now-album != "" && App.now-year != "": Rectangle {
+                        width: yt.preferred-width;
+                        yt := Text {
+                            height: parent.height;
+                            text: " · " + App.now-year;
+                            font-size: Theme.t-caption;
+                            font-weight: 700;
+                            color: yta.pressed ? Theme.accent : Theme.ink2;
+                            vertical-alignment: center;
+                        }
+                        yta := TouchArea {
+                            clicked => { App.explore((App.now-genre-list.length > 0 ? "genre:" + App.now-genre-list[0] + " " : "") + "year:" + App.now-year); }
+                        }
+                    }
+                    for g[i] in App.now-genre-list: Rectangle {
+                        width: gt.preferred-width;
+                        gt := Text {
+                            height: parent.height;
+                            text: (i > 0 ? ", " : App.now-album != "" ? " · " : "") + g;
+                            font-size: Theme.t-caption;
+                            font-weight: 700;
+                            color: gta.pressed ? Theme.accent : Theme.ink2;
+                            vertical-alignment: center;
+                        }
+                        gta := TouchArea {
+                            clicked => { App.explore("genre:" + g); }
+                        }
+                    }
                 }
             }
             // the cover (or the lyrics) and the words beside it on a wide screen, under it on a phone

@@ -75,7 +75,7 @@ export component AppWindow inherits Window {
     // the background asks: is the player up (MilkDrop goes behind it)
     out property <bool> playing-shown: App.sheet-open;
 
-    property <length> spine: 28px;
+    property <length> spine: App.spine-on ? 28px : 0px;
     property <length> tabs-h: 64px;
     property <bool> wide: root.width - App.inset-left - App.inset-right >= 720px;
     changed wide => { Room.wide = self.wide; }
@@ -220,7 +220,7 @@ export component AppWindow inherits Window {
     }
 
     // the spine, by the pages
-    if !root.covered: Spine {
+    if !root.covered && App.spine-on: Spine {
         x: root.width - App.inset-right - self.width;
         y: 0;
         width: root.spine;

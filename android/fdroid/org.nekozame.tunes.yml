@@ -18,9 +18,9 @@ RepoType: git
 Repo: https://github.com/purplekairi1312/nekozame-tunes.git
 
 Builds:
-  - versionName: 1.0.0-beta.9
-    versionCode: 10
-    commit: android-v1.0.0-beta.9
+  - versionName: 1.0.0-beta.10
+    versionCode: 11
+    commit: android-v1.0.0-beta.10
     subdir: android/app
     sudo:
       - apt-get update
@@ -36,5 +36,5 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^android-v
-CurrentVersion: 1.0.0-beta.9
-CurrentVersionCode: 10
+CurrentVersion: 1.0.0-beta.10
+CurrentVersionCode: 11

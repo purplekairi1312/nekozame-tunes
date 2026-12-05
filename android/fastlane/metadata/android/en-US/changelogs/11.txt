@@ -1,0 +1,6 @@
+- Library: a "From" row picks where songs come from (YouTube Music, YouTube, Bought, Bandcamp, SoundCloud, Jellyfin, Subsonic, Files), as in Search
+- Library: a folder button chooses which of the phone's folders make up the library, now one level deeper (Music/Rock, Music/Podcasts…)
+- Bandcamp wishlist albums no longer show up in the library
+- Settings → Appearance: "Side strip" switches the strip down the right edge on or off
+- Player: the album, year and genres have a full-width line of their own; a long album name ends in "…" instead of being cut off between the buttons
+- Songs bought on Bandcamp show Bandcamp as their source (they said Subsonic)

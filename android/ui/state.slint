@@ -213,6 +213,9 @@ export global App {
     // presets not there yet)
     in-out property <bool> milk-live;
     in property <bool> still;
+    // the strip down the pages' right edge (the page's name, ©nekozame): shown or not
+    in property <bool> spine-on: true;
+    callback set-spine(bool);
     callback set-bg(int);
     callback set-still(bool);
     // the picture behind the app moving with the phone's tilt: 0 not, 1 parallax, 2 depth;
@@ -325,6 +328,10 @@ export global App {
 
     // ---- Library
     in property <int> lib-filter;
+    // where the library's songs come from (YouTube Music, Bandcamp, bought…), one picked or none
+    in property <[ChipItem]> lib-places;
+    in property <int> lib-place: -1;
+    callback set-lib-place(int);
     in property <int> lib-sort;
     in property <[Row]> lib-rows;
     in property <string> lib-empty;

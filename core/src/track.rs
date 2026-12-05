@@ -91,7 +91,14 @@ impl Track {
             return "File";
         }
         if let Some(item) = &self.item {
-            return if item.starts_with("jellyfin:") { "Jellyfin" } else { "Subsonic" };
+            // (a Bandcamp purchase's song is played by its item: still Bandcamp's)
+            return if item.starts_with("jellyfin:") {
+                "Jellyfin"
+            } else if item.starts_with("bcfan:") {
+                "Bandcamp"
+            } else {
+                "Subsonic"
+            };
         }
         match self.url.as_deref() {
             Some(u) if u.contains("bandcamp.com") || u.contains("bcbits.com") => "Bandcamp",

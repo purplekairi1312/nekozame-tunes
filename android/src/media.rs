@@ -190,6 +190,22 @@ pub fn top_folder(path: &str) -> String {
     }
 }
 
+/// a music file's folder for choosing what's in the library: its top folder, and the folder
+/// under it when the file is deeper ("Music/Rock" for Music/Rock/Album/song.flac, "Music" for
+/// Music/song.flac)
+pub fn music_folder(path: &str) -> String {
+    let top = top_folder(path);
+    let rest = path.strip_prefix("/storage/").unwrap_or(path);
+    let parts: Vec<&str> = rest.split('/').collect();
+    // (past "emulated/0", or a card's name)
+    let skip = if parts.first() == Some(&"emulated") { 2 } else { 1 };
+    let dirs = &parts[skip.min(parts.len())..parts.len().saturating_sub(1)];
+    match dirs.get(1) {
+        Some(sub) if !top.is_empty() && top != "/" => format!("{top}/{sub}"),
+        _ => top,
+    }
+}
+
 /// these files as songs, in the library's order
 pub fn songs_of(paths: &[String]) -> Vec<Track> {
     let mut out: Vec<Track> = paths.iter().filter(|p| Path::new(p).extension().is_some_and(|x| AUDIO.contains(&x.to_string_lossy().to_lowercase().as_str()))).map(|p| song_of(Path::new(p))).collect();
@@ -220,4 +236,15 @@ pub fn scan(dirs: &[&Path]) -> Vec<Track> {
     }
     out.sort_by(|a, b| (a.artist.to_lowercase(), a.album.to_lowercase(), a.number, a.title.to_lowercase()).cmp(&(b.artist.to_lowercase(), b.album.to_lowercase(), b.number, b.title.to_lowercase())));
     out
+}
+
+#[cfg(test)]
+mod folder_tests {
+    #[test]
+    fn music_folders() {
+        assert_eq!(super::music_folder("/storage/emulated/0/Music/Rock/Album/a.flac"), "Music/Rock");
+        assert_eq!(super::music_folder("/storage/emulated/0/Music/a.flac"), "Music");
+        assert_eq!(super::music_folder("/storage/1234-ABCD/Music/Jazz/a.mp3"), "1234-ABCD/Music/Jazz");
+        assert_eq!(super::music_folder("/storage/emulated/0/a.mp3"), "/");
+    }
 }

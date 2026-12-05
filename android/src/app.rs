@@ -71,6 +71,9 @@ struct Look {
     scene: i32,
     #[serde(default)]
     still: bool,
+    /// the strip down the pages' right edge hidden
+    #[serde(default)]
+    spine_off: bool,
     /// the picture behind the app moving with the phone's tilt: 0 not, 1 a little (parallax),
     /// 2 more and the pages against it (depth)
     #[serde(default)]
@@ -124,7 +127,8 @@ struct Look {
     palettes: Vec<Palette>,
     #[serde(default)]
     palette_on: Option<usize>,
-    /// the phone's music folders left out of the library (media::top_folder's names)
+    /// the phone's music folders left out of the library (media::music_folder's names, or an
+    /// earlier version's media::top_folder ones)
     #[serde(default)]
     folders_off: Vec<String>,
     /// logged in: YouTube Music's own shelves for the account on Home too, after the app's
@@ -549,6 +553,7 @@ pub enum Msg {
     SkinVis,
     SetBg(i32),
     SetStill(bool),
+    SetSpine(bool),
     SetCalm(bool),
     AddServer(String, String, String),
     CancelServer,
@@ -572,6 +577,7 @@ pub enum Msg {
     /// the artists the accounts say you like most (Bandcamp's purchases, the scrobblers' most
     /// played), with their MusicBrainz id when known
     AccountArtists(Vec<(String, Option<String>)>),
+    SetLibPlace(i32),
     YouTubeLists(Result<Vec<Playlist>, String>),
     Synced(String, Result<String, String>),
     Search(String),
@@ -695,6 +701,10 @@ struct State {
     played: Vec<Track>,
     /// the library: which songs, found how, shown now; your downloads
     lib_filter: i32,
+    /// the library shown from one place only (its name, as lib_place() says it)
+    lib_place: Option<&'static str>,
+    /// the places the library's chips stand for, in their order
+    lib_places: Vec<&'static str>,
     lib_query: String,
     lib: Vec<Track>,
     downloads: Vec<Track>,
@@ -894,6 +904,7 @@ pub fn connect(ui: &AppWindow, tx: &Sender<Msg>) {
     on!(on_need_art, |l, i| Msg::NeedArt(l as usize, i as usize));
     on!(on_set_bg, |i| Msg::SetBg(i));
     on!(on_set_still, |b| Msg::SetStill(b));
+    on!(on_set_spine, |b| Msg::SetSpine(b));
     on!(on_set_milk_calm, |b| Msg::SetCalm(b));
     on!(on_cancel_server, Msg::CancelServer);
     {
@@ -923,6 +934,7 @@ pub fn connect(ui: &AppWindow, tx: &Sender<Msg>) {
     on!(on_played_menu, |i| Msg::PlayedMenu(i as usize));
     // Library
     on!(on_set_lib_filter, |i| Msg::SetLibFilter(i));
+    on!(on_set_lib_place, |i| Msg::SetLibPlace(i));
     on!(on_set_lib_sort, |i| Msg::SetLibSort(i));
     on!(on_lib_search, |q| Msg::LibSearch(q.to_string()));
     on!(on_lib_shuffle, Msg::LibShuffle);
@@ -1532,6 +1544,8 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
         artists_found: Vec::new(),
         played: Vec::new(),
         lib_filter: 0,
+        lib_place: None,
+        lib_places: Vec::new(),
         lib_query: String::new(),
         lib: Vec::new(),
         downloads: Vec::new(),
@@ -1638,7 +1652,14 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
     if s.setup.on("account") && account().is_ok() {
         s.read_likes();
     }
-    // (Bandcamp's wishlist too, with or without a YouTube Music login)
+    // the Bandcamp wishlist albums an earlier version put in the library, taken out again (read
+    // in, they have no time saved; ones you saved yourself do)
+    let before = s.saved.albums.len();
+    s.saved.albums.retain(|a| !(a.at == 0 && a.url.contains("bandcamp.com")));
+    if s.saved.albums.len() != before {
+        s.saved.save();
+        s.show_playlists();
+    }
     s.read_saved();
     if !s.first && s.setup.on("files") {
         s.scan();
@@ -1919,6 +1940,7 @@ impl State {
         let yt_history = self.look.yt_history;
         crate::water::CALMED.store(calm, std::sync::atomic::Ordering::Relaxed);
         let (levelling, crossfade, lib_sort, lib_filter) = (self.look.levelling, self.look.crossfade, self.look.lib_sort, self.lib_filter);
+        let spine_off = self.look.spine_off;
         let (hifi, mono) = (self.look.hifi, self.look.mono);
         let transparency = self.look.transparency;
         let colours = self.look.colours;
@@ -1976,6 +1998,7 @@ impl State {
             app.set_crossfade(crossfade);
             app.set_lib_sort(lib_sort);
             app.set_lib_filter(lib_filter);
+            app.set_spine_on(!spine_off);
             app.set_repeat_mode(repeat);
             app.set_shuffle(shuffle);
             app.set_speed(speed);
@@ -2761,6 +2784,11 @@ impl State {
                 self.look.motion = i.clamp(0, 2);
                 store::save(&look_file(), &self.look);
                 self.show_motion();
+            }
+            Msg::SetSpine(on) => {
+                self.look.spine_off = !on;
+                store::save(&look_file(), &self.look);
+                self.ui(move |ui| ui.global::<App>().set_spine_on(on));
             }
             Msg::SetStill(b) => {
                 self.look.still = b;
@@ -3613,6 +3641,8 @@ impl State {
                 crate::tags::apply(&mut all);
                 self.local = all;
                 self.show_home();
+                // (the library's list too: a folder switched on or off shows at once)
+                self.show_library();
                 if self.kind == 3 {
                     self.show_results();
                     let none = self.local.is_empty();
@@ -3643,6 +3673,12 @@ impl State {
                 }
                 self.show_library();
                 self.ui(move |ui| ui.global::<App>().set_lib_filter(f));
+            }
+            Msg::SetLibPlace(i) => {
+                // (the one on again: all of them)
+                let pick = self.lib_places.get(i.max(0) as usize).copied();
+                self.lib_place = if i < 0 || pick == self.lib_place { None } else { pick };
+                self.show_library();
             }
             Msg::SetLibSort(o) => {
                 self.look.lib_sort = o;
@@ -5516,11 +5552,8 @@ impl State {
                 }
                 artists = a.artists().unwrap_or_default();
             }
-            if let Ok(fan) = crate::sources::fan() {
-                for it in fan.wishlist().unwrap_or_default() {
-                    albums.push(Album { title: it.title, by: it.artist, url: it.url, art: it.art, at: 0 });
-                }
-            }
+            // (Bandcamp's wishlist isn't read in: those albums aren't yours, so they'd look odd
+            // in the library; it has its own place in Search)
             Msg::SavedRead(albums, artists)
         });
         // what the other accounts say you like most: Bandcamp's purchases (the artists bought
@@ -7138,6 +7171,35 @@ impl State {
         if self.lib_filter == 1 {
             all.retain(|t| self.likes.mark(&t.key()) == Mark::Like);
         }
+        // the places these songs come from, as chips; then only the one picked
+        let mut places: Vec<&'static str> = Vec::new();
+        for t in &all {
+            let p = lib_place(t);
+            if !p.is_empty() && !places.contains(&p) {
+                places.push(p);
+            }
+        }
+        places.sort_by_key(|p| LIB_PLACES.iter().position(|x| x.0 == *p).unwrap_or(99));
+        if self.lib_place.is_some_and(|p| !places.contains(&p)) {
+            self.lib_place = None;
+        }
+        if let Some(p) = self.lib_place {
+            all.retain(|t| lib_place(t) == p);
+        }
+        let chips: Vec<ChipItem> = places
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let (_, label, icon) = LIB_PLACES.iter().find(|x| x.0 == *p).copied().unwrap_or((p, p, ""));
+                ChipItem { label: crate::i18n::t(label).into(), code: i as i32, icon: icon.into() }
+            })
+            .collect();
+        let on = self.lib_place.and_then(|p| places.iter().position(|x| *x == p)).map(|i| i as i32).unwrap_or(-1);
+        self.lib_places = places;
+        self.ui(move |ui| {
+            ui.global::<App>().set_lib_places(model_of(chips));
+            ui.global::<App>().set_lib_place(on);
+        });
         if !self.lib_query.is_empty() {
             let q = &self.lib_query;
             all.retain(|t| [&t.title, &t.artist, &t.album].iter().any(|x| x.to_lowercase().contains(q)));
@@ -7368,12 +7430,27 @@ impl State {
     fn read_folders(&mut self) {
         let mut counts: std::collections::HashMap<String, usize> = Default::default();
         for p in &self.local_paths {
-            *counts.entry(media::top_folder(p)).or_default() += 1;
+            *counts.entry(media::music_folder(p)).or_default() += 1;
         }
         let mut folders: Vec<(String, usize)> = counts.into_iter().collect();
-        folders.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        // (by name: a folder and the ones under it together)
+        folders.sort_by_key(|a| a.0.to_lowercase());
         self.folders = folders;
-        let off = self.look.folders_off.clone();
+        // a top folder switched off by an earlier version: each folder under it off instead
+        let mut off = self.look.folders_off.clone();
+        let mut moved = false;
+        for o in self.look.folders_off.clone() {
+            let under: Vec<String> = self.folders.iter().map(|f| f.0.clone()).filter(|n| n.starts_with(&format!("{o}/"))).collect();
+            if !under.is_empty() {
+                off.retain(|x| *x != o);
+                off.extend(under);
+                moved = true;
+            }
+        }
+        if moved {
+            self.look.folders_off = off.clone();
+            store::save(&look_file(), &self.look);
+        }
         let count = |n: usize| if n == 1 { crate::i18n::t("1 song") } else { crate::i18n::tf("{} songs", &[&n.to_string()]) };
         let names: Vec<SharedString> = self.folders.iter().map(|(name, n)| format!("{name} · {}", count(*n)).into()).collect();
         let on: Vec<bool> = self.folders.iter().map(|(name, _)| !off.contains(name)).collect();
@@ -7385,7 +7462,7 @@ impl State {
             app.set_folders_on(model(on));
             app.set_folders_total(said.into());
         });
-        let paths: Vec<String> = self.local_paths.iter().filter(|p| !off.contains(&media::top_folder(p))).cloned().collect();
+        let paths: Vec<String> = self.local_paths.iter().filter(|p| !off.contains(&media::music_folder(p))).cloned().collect();
         self.scanning = true;
         self.spawn(move || Msg::Local(media::songs_of(&paths)));
     }
@@ -7860,6 +7937,27 @@ fn storage_parts() -> Vec<(&'static str, u64, bool)> {
         ("Winamp skins", skins, false),
         ("Your settings, playlists, likes and history", all.saturating_sub(milk + waves + looked + skins), false),
     ]
+}
+
+/// the library's places: its name, its chip's words, its icon (in the chips' order)
+const LIB_PLACES: [(&str, &str, &str); 9] = [
+    ("YouTube Music", "YouTube Music", "src-ytm"),
+    ("YouTube", "YouTube", "src-yt"),
+    ("Bought", "Bought", "src-bandcamp"),
+    ("Bandcamp", "Bandcamp", "src-bandcamp"),
+    ("SoundCloud", "SoundCloud", "src-soundcloud"),
+    ("Jellyfin", "Jellyfin", "src-jellyfin"),
+    ("Subsonic", "Subsonic", "library"),
+    ("File", "Files", "folder"),
+    ("Podcast", "Podcasts", "podcast"),
+];
+
+/// where a library song comes from: its origin, with what you bought on Bandcamp apart
+fn lib_place(t: &Track) -> &'static str {
+    if t.item.as_deref().is_some_and(|i| i.starts_with("bcfan:")) {
+        return "Bought";
+    }
+    t.origin()
 }
 
 fn src_icon(origin: &str) -> &'static str {

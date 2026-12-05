@@ -361,6 +361,38 @@ export component LibraryPage inherits Rectangle {
                 }
             }
         }
+        // where they come from, on a row of its own (as in Search): tap one for its songs only
+        if App.lib-places.length > 1 && App.lib-filter != 5: HorizontalLayout {
+            padding-left: Theme.s4;
+            spacing: Theme.s2;
+            height: 44px;
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: @tr("From");
+                    font-size: Theme.t-caption;
+                    font-weight: 700;
+                    color: Theme.ink2;
+                }
+            }
+            Flickable {
+                content-width: libplaces.preferred-width;
+                content-height: self.height;
+                interactive: libplaces.preferred-width > self.width;
+                libplaces := HorizontalLayout {
+                    padding-right: Theme.s4;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    spacing: Theme.s2;
+                    for c in App.lib-places: Chip {
+                        text: c.label;
+                        icon: c.icon;
+                        on: App.lib-place == c.code;
+                        clicked => { App.set-lib-place(c.code); }
+                    }
+                }
+            }
+        }
         HorizontalLayout {
             padding-left: Theme.s4;
             padding-right: Theme.s2;
@@ -372,6 +404,11 @@ export component LibraryPage inherits Rectangle {
                 color: Theme.ink2;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
+            }
+            // which of the phone's folders make up the library (with the phone's songs shown)
+            if App.folders.length > 0 && (App.lib-filter == 0 || App.lib-filter == 3): IconButton {
+                icon: "folder";
+                clicked => { App.folders-open = true; }
             }
             IconButton {
                 icon: "shuffle";
@@ -1057,6 +1094,16 @@ export component SettingsPage inherits Rectangle {
                         text: v;
                         on: App.motion == i;
                         clicked => { App.set-motion(i); }
+                    }
+                }
+                SettingRow {
+                    icon: "library";
+                    title: @tr("Side strip");
+                    tapped => { App.set-spine(!App.spine-on); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.spine-on;
+                        toggled => { App.set-spine(!App.spine-on); }
                     }
                 }
                 // (only the gradient moves by itself: with a picture there's nothing to switch)
