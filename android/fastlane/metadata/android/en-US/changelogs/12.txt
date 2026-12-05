@@ -1,3 +1,0 @@
-- Library: what you bought on Bandcamp is in the library now (All, and "Bought" in the "From" row)
-- Library: songs you liked that are plain YouTube uploads show under YouTube, not YouTube Music
-- SoundCloud songs show SoundCloud as their source (in the library's "From" row they were under Subsonic)
