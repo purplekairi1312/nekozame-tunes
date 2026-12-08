@@ -330,6 +330,23 @@ export component AppWindow inherits Window {
     if App.scrobble-form != "": ScrobbleForm { }
     if App.add-open: AddForm { }
 
+    // a picture on the whole screen (a cover or a photo tapped): as large as it fits, on black;
+    // a tap anywhere (or Back) and it's gone
+    if App.zoom-open: Rectangle {
+        background: #000000f0;
+        Image {
+            x: App.inset-left;
+            y: App.inset-top;
+            width: parent.width - App.inset-left - App.inset-right;
+            height: parent.height - App.inset-top - App.inset-bottom;
+            source: App.zoom-image;
+            image-fit: contain;
+        }
+        TouchArea {
+            clicked => { App.zoom-open = false; }
+        }
+    }
+
     // a word from the app: a small card over the bottom
     if App.message != "": Rectangle {
         x: max(Theme.s4, (root.width - self.width) / 2);

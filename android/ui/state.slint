@@ -214,7 +214,10 @@ export global App {
     in-out property <bool> milk-live;
     in property <bool> still;
     // the strip down the pages' right edge (the page's name, ©nekozame): shown or not
-    in property <bool> spine-on: true;
+    in property <bool> spine-on: false;
+    // a picture (a cover, an artist's photo) shown on the whole screen, tapped away
+    in-out property <bool> zoom-open;
+    in-out property <image> zoom-image;
     callback set-spine(bool);
     callback set-bg(int);
     callback set-still(bool);
@@ -633,6 +636,9 @@ export global App {
     in property <bool> menu-has-image;
     in property <[MenuItem]> menu-items;
     callback menu-pick(int);
+    // a picture shown on the whole screen, fetched at its full size (0 the player's cover,
+    // 1 an album's or playlist's, 2 an artist's photo)
+    callback zoom-full(int);
 
     // ---- choosers: a playlist to add to, the sleep timer, the speed
     in-out property <bool> pick-open;

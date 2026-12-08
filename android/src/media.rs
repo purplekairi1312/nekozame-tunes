@@ -19,6 +19,37 @@ fn bigger(url: &str) -> String {
     url.replace("/front-250", "/front-500")
 }
 
+/// a picture as big as its site has it, for looking at on the whole screen (YouTube's asked
+/// for 1200 pixels, Bandcamp's 1200, the Cover Art Archive's 1200 version)
+fn biggest(url: &str) -> String {
+    if url.contains("googleusercontent.com")
+        && let Some(i) = url.rfind("=w")
+    {
+        return format!("{}=w1200-h1200-l90-rj", &url[..i]);
+    }
+    if url.contains("bcbits.com/img/") {
+        return url.replace("_16.jpg", "_10.jpg").replace("_9.jpg", "_10.jpg");
+    }
+    if url.contains("i.ytimg.com/vi/") {
+        return url.replace("/mqdefault.jpg", "/maxresdefault.jpg").replace("/hqdefault.jpg", "/maxresdefault.jpg");
+    }
+    url.replace("/front-250", "/front-1200").replace("/front-500", "/front-1200")
+}
+
+/// a picture at full size, or (when that size isn't there) as the address has it
+pub fn full(url: &str) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let get = |u: &str| -> Option<image::RgbaImage> {
+        let mut r = ureq::get(u).header("User-Agent", "nekozame-tunes/1.0").call().ok()?;
+        let bytes = r.body_mut().with_config().limit(16 << 20).read_to_vec().ok()?;
+        Some(image::load_from_memory(&bytes).ok()?.into_rgba8())
+    };
+    let big = biggest(url);
+    let img = get(&big).or_else(|| (big != url).then(|| get(url)).flatten())?;
+    // (no bigger than a screen needs: 2000 pixels across)
+    let img = if img.width() > 2000 { image::imageops::resize(&img, 2000, 2000 * img.height() / img.width(), image::imageops::FilterType::Triangle) } else { img };
+    Some(SharedPixelBuffer::clone_from_slice(img.as_raw(), img.width(), img.height()))
+}
+
 pub type Rgb = (u8, u8, u8);
 
 /// a cover: its pixels, its bytes as they came (for the lock screen), the accents it gives,
@@ -161,6 +192,7 @@ pub fn song_of(p: &Path) -> Track {
             t.artist = tag.artist().map(|x| x.to_string()).unwrap_or_default();
             t.album = tag.album().map(|x| x.to_string()).unwrap_or_default();
             t.number = tag.track();
+            t.disc = tag.disk();
             t.year = tag.date().map(|d| d.year.to_string());
         }
     }
@@ -209,7 +241,7 @@ pub fn music_folder(path: &str) -> String {
 /// these files as songs, in the library's order
 pub fn songs_of(paths: &[String]) -> Vec<Track> {
     let mut out: Vec<Track> = paths.iter().filter(|p| Path::new(p).extension().is_some_and(|x| AUDIO.contains(&x.to_string_lossy().to_lowercase().as_str()))).map(|p| song_of(Path::new(p))).collect();
-    out.sort_by(|a, b| (a.artist.to_lowercase(), a.album.to_lowercase(), a.number, a.title.to_lowercase()).cmp(&(b.artist.to_lowercase(), b.album.to_lowercase(), b.number, b.title.to_lowercase())));
+    out.sort_by(|a, b| (a.artist.to_lowercase(), a.album.to_lowercase(), a.place_in_album(), a.title.to_lowercase()).cmp(&(b.artist.to_lowercase(), b.album.to_lowercase(), b.place_in_album(), b.title.to_lowercase())));
     out
 }
 
@@ -234,7 +266,7 @@ pub fn scan(dirs: &[&Path]) -> Vec<Track> {
             out.push(t);
         }
     }
-    out.sort_by(|a, b| (a.artist.to_lowercase(), a.album.to_lowercase(), a.number, a.title.to_lowercase()).cmp(&(b.artist.to_lowercase(), b.album.to_lowercase(), b.number, b.title.to_lowercase())));
+    out.sort_by(|a, b| (a.artist.to_lowercase(), a.album.to_lowercase(), a.place_in_album(), a.title.to_lowercase()).cmp(&(b.artist.to_lowercase(), b.album.to_lowercase(), b.place_in_album(), b.title.to_lowercase())));
     out
 }
 

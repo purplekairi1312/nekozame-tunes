@@ -49,6 +49,7 @@ impl Subsonic {
             album: str_("album"),
             duration: s["duration"].as_f64(),
             number: s["track"].as_u64().map(|n| n as u32),
+            disc: s["discNumber"].as_u64().map(|n| n as u32),
             year: s["year"].as_u64().map(|y| y.to_string()),
             mb_recording: s["musicBrainzId"].as_str().filter(|x| !x.is_empty()).map(str::to_string),
             ..Default::default()

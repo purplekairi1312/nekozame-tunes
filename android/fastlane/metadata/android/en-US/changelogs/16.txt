@@ -1,0 +1,7 @@
+- The side strip down the right edge is off by default (Settings → Appearance → Side strip switches it on)
+- One tap on a cover (in the player, an album or playlist) or an artist's photo shows it on the whole screen; another tap or Back closes it. The lyrics open from their button
+- Albums on more than one disc play in order: disc 1's songs, then disc 2's (from your files' tags, Navidrome/Subsonic and Jellyfin)
+- The zoomed picture loads at full size (up to 1200 pixels from YouTube, Bandcamp and the Cover Art Archive)
+- Downloading a song or album you bought on Bandcamp offers your purchase's own files first (FLAC, MP3 320 and so on), with YouTube still there if you want it
+- Settings shows the app's version (Settings → Version)
+- The library's filters are clearer: the rows say "Show" and "From", and songs or albums and the order are chips with words

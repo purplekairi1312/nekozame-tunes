@@ -60,6 +60,7 @@ impl Jellyfin {
             // its ticks are a ten-millionth of a second
             duration: s["RunTimeTicks"].as_f64().map(|t| t / 1e7),
             number: s["IndexNumber"].as_u64().map(|n| n as u32),
+            disc: s["ParentIndexNumber"].as_u64().map(|n| n as u32),
             year: s["ProductionYear"].as_u64().map(|y| y.to_string()),
             mb_recording: s["ProviderIds"]["MusicBrainzTrack"].as_str().map(str::to_string),
             mb_release: s["ProviderIds"]["MusicBrainzAlbum"].as_str().map(str::to_string),

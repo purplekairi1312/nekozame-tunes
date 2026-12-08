@@ -1248,7 +1248,8 @@ export component PlayerSheet inherits Rectangle {
                         cta := TouchArea {
                             x: (parent.width - parent.side) / 2;
                             width: parent.side;
-                            clicked => { App.lyrics-mode = true; }
+                            // (a tap: the cover on the whole screen; the lyrics have their button)
+                            clicked => { App.zoom-image = App.cover; App.zoom-open = App.has-cover; App.zoom-full(0); }
                             moved => {
                                 root.swipe = abs(self.mouse-x - self.pressed-x) > 12px ? self.mouse-x - self.pressed-x : 0px;
                             }
@@ -1338,7 +1339,8 @@ export component PlayerSheet inherits Rectangle {
                         has-image: App.has-cover;
                         animate x { duration: 160ms; easing: ease-out; }
                         cta2 := TouchArea {
-                            clicked => { App.lyrics-mode = true; }
+                            // (a tap: the cover on the whole screen; the lyrics have their button)
+                            clicked => { App.zoom-image = App.cover; App.zoom-open = App.has-cover; App.zoom-full(0); }
                             moved => {
                                 root.swipe = abs(self.mouse-x - self.pressed-x) > 12px ? self.mouse-x - self.pressed-x : 0px;
                             }

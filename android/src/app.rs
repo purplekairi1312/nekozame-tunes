@@ -71,9 +71,10 @@ struct Look {
     scene: i32,
     #[serde(default)]
     still: bool,
-    /// the strip down the pages' right edge hidden
+    /// the strip down the pages' right edge shown (off unless switched on; an earlier
+    /// "spine_off" is read no more: off is where everyone starts)
     #[serde(default)]
-    spine_off: bool,
+    spine: bool,
     /// the picture behind the app moving with the phone's tilt: 0 not, 1 a little (parallax),
     /// 2 more and the pages against it (depth)
     #[serde(default)]
@@ -380,6 +381,9 @@ pub enum Msg {
     Preloaded(u64, usize, String, Result<(String, Option<Arc<Spectrum>>), String>),
     // the long-press sheet, the playlist chooser
     MenuPick(i32),
+    /// the zoomed picture at its full size: the player's cover, the list's or the artist's
+    ZoomFull(i32),
+    ZoomGot(Pixels),
     PickTo(usize),
     PickNew(String),
     // sound
@@ -850,8 +854,9 @@ enum Target {
     Playing,
     /// a station (saved as one of yours or not)
     Station(Track),
-    /// a Bandcamp purchase about to be downloaded: which format (its key, name, artist, cover)
-    Formats(String, String, String, Option<String>),
+    /// a Bandcamp purchase about to be downloaded: which format (its key, name, artist, cover;
+    /// and, when it was found while downloading from elsewhere, those songs, still offered)
+    Formats(String, String, String, Option<String>, Vec<Track>),
 }
 
 enum Sleep {
@@ -1005,6 +1010,7 @@ pub fn connect(ui: &AppWindow, tx: &Sender<Msg>) {
     on!(on_set_stretch, |v| Msg::SetStretch(v));
     // the sheets
     on!(on_menu_pick, |c| Msg::MenuPick(c));
+    on!(on_zoom_full, |c| Msg::ZoomFull(c));
     on!(on_pick_to, |i| Msg::PickTo(i as usize));
     on!(on_pick_new, |n| Msg::PickNew(n.to_string()));
     // sound
@@ -1959,7 +1965,7 @@ impl State {
         let yt_history = self.look.yt_history;
         crate::water::CALMED.store(calm, std::sync::atomic::Ordering::Relaxed);
         let (levelling, crossfade, lib_sort, lib_filter) = (self.look.levelling, self.look.crossfade, self.look.lib_sort, self.lib_filter);
-        let spine_off = self.look.spine_off;
+        let spine = self.look.spine;
         let lib_albums = self.look.lib_albums;
         let (hifi, mono) = (self.look.hifi, self.look.mono);
         let transparency = self.look.transparency;
@@ -2020,11 +2026,11 @@ impl State {
             app.set_lib_sort(lib_sort);
             app.set_lib_albums(lib_albums);
             app.set_lib_filter(lib_filter);
-            app.set_spine_on(!spine_off);
+            app.set_spine_on(spine);
             app.set_repeat_mode(repeat);
             app.set_shuffle(shuffle);
             app.set_speed(speed);
-            app.set_version(env!("CARGO_PKG_VERSION").into());
+            app.set_version(env!("NZT_VERSION").into());
         });
         if yt_in || bc_in {
             self.spawn(move || {
@@ -2783,23 +2789,16 @@ impl State {
                         Some(Detail::List { title, by, cover, .. }) => (title.clone(), by.clone(), cover.clone()),
                         _ => Default::default(),
                     };
-                    self.open_menu(Target::Formats(key, title, by, cover));
+                    self.open_menu(Target::Formats(key, title, by, cover, Vec::new()));
                     return;
                 }
                 let tracks = self.detail_songs();
-                let extra = self.extra.clone();
-                self.say(crate::i18n::tf("Downloading {} songs…", &[&tracks.len().to_string()]));
-                self.spawn(move || {
-                    let mut done = 0;
-                    let mut last_err = None;
-                    for t in tracks {
-                        match crate::download::song(t, &extra) {
-                            Ok(_) => done += 1,
-                            Err(e) => last_err = Some(e),
-                        }
-                    }
-                    Msg::Downloaded(if done > 0 { Ok(crate::i18n::tf("{} songs", &[&done.to_string()])) } else { Err(last_err.unwrap_or_else(|| "nothing to download".into())) })
-                });
+                // (an album bought on Bandcamp: its own files offered first)
+                if let Some((key, title, by, cover)) = tracks.iter().find_map(|t| self.bought_copy(t)) {
+                    self.open_menu(Target::Formats(key, title, by, cover, tracks));
+                    return;
+                }
+                self.download_songs(tracks);
             }
             Msg::Downloaded(r) => match r {
                 Ok(what) => {
@@ -2839,7 +2838,7 @@ impl State {
                 self.show_motion();
             }
             Msg::SetSpine(on) => {
-                self.look.spine_off = !on;
+                self.look.spine = on;
                 store::save(&look_file(), &self.look);
                 self.ui(move |ui| ui.global::<App>().set_spine_on(on));
             }
@@ -3955,6 +3954,28 @@ impl State {
                 self.ui(move |ui| ui.global::<App>().set_speed(v));
             }
             Msg::MenuPick(code) => self.menu_pick(code),
+            Msg::ZoomFull(which) => {
+                let url = match (which, self.details.last().map(|d| &d.1)) {
+                    (1, Some(Detail::List { cover, .. })) => cover.clone(),
+                    (2, Some(Detail::Artist(p))) => p.photo.clone(),
+                    (0, _) => self.current().and_then(|t| t.art.clone().or_else(|| t.mb_release.as_deref().map(mb::cover_url)).or_else(|| art_of(t))),
+                    _ => None,
+                };
+                if let Some(u) = url {
+                    let tx = self.tx.clone();
+                    std::thread::spawn(move || {
+                        if let Some(p) = media::full(&u) {
+                            let _ = tx.send(Msg::ZoomGot(p));
+                        }
+                    });
+                }
+            }
+            Msg::ZoomGot(p) => self.ui(move |ui| {
+                let app = ui.global::<App>();
+                if app.get_zoom_open() {
+                    app.set_zoom_image(slint::Image::from_rgba8(p));
+                }
+            }),
             Msg::PickTo(i) => {
                 if let Some(p) = self.playlists.get(i) {
                     let name = p.name.clone();
@@ -6735,6 +6756,41 @@ impl State {
     }
 
     /// the open list's songs
+    /// these songs downloaded (from YouTube Music, or wherever each one plays from)
+    fn download_songs(&mut self, tracks: Vec<Track>) {
+        let extra = self.extra.clone();
+        self.say(crate::i18n::tf("Downloading {} songs…", &[&tracks.len().to_string()]));
+        self.spawn(move || {
+            let mut done = 0;
+            let mut last_err = None;
+            for t in tracks {
+                match crate::download::song(t, &extra) {
+                    Ok(_) => done += 1,
+                    Err(e) => last_err = Some(e),
+                }
+            }
+            Msg::Downloaded(if done > 0 { Ok(crate::i18n::tf("{} songs", &[&done.to_string()])) } else { Err(last_err.unwrap_or_else(|| "nothing to download".into())) })
+        });
+    }
+
+    /// the Bandcamp purchase this song is in, if you bought it (the same artist and title,
+    /// whatever YouTube adds to its titles): its key, name, artist and cover
+    fn bought_copy(&self, t: &Track) -> Option<(String, String, String, Option<String>)> {
+        if t.item.as_deref().is_some_and(|i| i.starts_with("bcfan:")) {
+            return None;
+        }
+        let same = |a: &str, b: &str| {
+            let w = |x: &str| x.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+            let (a, b) = (w(a), w(b));
+            !a.is_empty() && a == b
+        };
+        let title = mb::plain_title(&t.title);
+        let b = self.bought.iter().find(|b| same(&b.title, &title) && (same(&b.artist, &t.artist) || (!b.artist.is_empty() && t.artist.to_lowercase().contains(&b.artist.to_lowercase()))))?;
+        let key = b.item.as_deref()?.strip_prefix("bcfan:")?.split(':').next()?.to_string();
+        let name = if b.album.is_empty() { b.title.clone() } else { b.album.clone() };
+        Some((key, name, b.artist.clone(), b.art.clone()))
+    }
+
     fn detail_songs(&self) -> Vec<Track> {
         match self.details.last().map(|d| &d.1) {
             Some(Detail::List { items, .. }) => items.iter().filter_map(|f| if let Found::Song(t) = f { Some(t.clone()) } else { None }).collect(),
@@ -6871,9 +6927,14 @@ impl State {
                 }
                 (t.title.clone(), t.artist.clone(), t.art.clone(), items)
             }
-            Target::Formats(_, title, _, cover) => {
-                let items = BOUGHT_FORMATS.iter().enumerate().map(|(i, (_, label))| item("download", label, 100 + i as i32)).collect();
-                (title.clone(), crate::i18n::t("Download as"), cover.clone(), items)
+            Target::Formats(_, title, _, cover, elsewhere) => {
+                let mut items: Vec<_> = BOUGHT_FORMATS.iter().enumerate().map(|(i, (_, label))| item("download", label, 100 + i as i32)).collect();
+                // (found in your purchases while downloading from YouTube: that way still there)
+                if !elsewhere.is_empty() {
+                    items.push(item("download", "Download from YouTube anyway", 58));
+                }
+                let sub = if elsewhere.is_empty() { crate::i18n::t("Download as") } else { crate::i18n::t("You bought this on Bandcamp. Download as") };
+                (title.clone(), sub, cover.clone(), items)
             }
             Target::List(f) => {
                 let Found::List { title, by, url } = f else { return };
@@ -6992,6 +7053,11 @@ impl State {
                 self.mark(&t, mark);
             }
             (Target::Song(t, _, _), 7) => {
+                // (bought on Bandcamp: its own files offered first, better than YouTube's)
+                if let Some((key, title, by, cover)) = self.bought_copy(&t) {
+                    self.open_menu(Target::Formats(key, title, by, cover, vec![t]));
+                    return;
+                }
                 let extra = self.extra.clone();
                 self.say(crate::i18n::tf("Downloading {}…", &[&t.title]));
                 self.spawn(move || Msg::Downloaded(crate::download::song(t, &extra).map(|p| p.display().to_string())));
@@ -7101,6 +7167,7 @@ impl State {
                     java::share(&list_words(&title, &by, &link));
                 }
             }
+            (Target::Formats(.., elsewhere), 58) => self.download_songs(elsewhere),
             (Target::Formats(key, ..), c) if (100..100 + BOUGHT_FORMATS.len() as i32).contains(&c) => {
                 let format = BOUGHT_FORMATS[(c - 100) as usize].0;
                 self.say("Getting your purchase ready…");
@@ -7329,7 +7396,7 @@ impl State {
             }
             // (an album's songs in its own order, when they say their number)
             for g in &mut groups {
-                g.2.sort_by_key(|t| t.number.unwrap_or(u32::MAX));
+                g.2.sort_by_key(|t| t.place_in_album());
             }
             let lines: Vec<RowData> = groups
                 .iter()
@@ -7711,7 +7778,9 @@ impl State {
         let tx = self.tx.clone();
         self.ui(move |ui| {
             let app = ui.global::<App>();
-            if app.get_menu_open() {
+            if app.get_zoom_open() {
+                app.set_zoom_open(false);
+            } else if app.get_menu_open() {
                 app.set_menu_open(false);
             } else if app.get_pick_open() {
                 app.set_pick_open(false);

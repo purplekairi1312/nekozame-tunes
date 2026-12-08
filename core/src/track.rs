@@ -52,6 +52,9 @@ pub struct Track {
     pub year: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<u32>,
+    /// the disc it's on, for albums on more than one (from the file's tags or your server)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disc: Option<u32>,
     /// a picture for it: the Cover Art Archive's, or YouTube's thumbnail
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub art: Option<String>,
@@ -68,6 +71,10 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 impl Track {
+    /// where it goes in its album: by disc, then by number (songs without either last)
+    pub fn place_in_album(&self) -> (u32, u32) {
+        (self.disc.unwrap_or(1), self.number.unwrap_or(u32::MAX))
+    }
     /// what mpv plays
     pub fn source(&self) -> Option<String> {
         match (&self.yt, &self.path) {
@@ -151,6 +158,14 @@ pub fn clock(secs: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn discs_before_numbers() {
+        let t = |disc, number| Track { disc, number, ..Default::default() };
+        let mut album = vec![t(Some(2), Some(1)), t(Some(1), Some(2)), t(None, None), t(Some(1), Some(1)), t(None, Some(3))];
+        album.sort_by_key(|x| x.place_in_album());
+        let order: Vec<_> = album.iter().map(|x| (x.disc, x.number)).collect();
+        assert_eq!(order, [(Some(1), Some(1)), (Some(1), Some(2)), (None, Some(3)), (None, None), (Some(2), Some(1))]);
+    }
     #[test]
     fn ids() {
         assert!(valid_id("sWcLccMuCA8"));

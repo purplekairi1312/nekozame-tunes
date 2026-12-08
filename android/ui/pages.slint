@@ -361,6 +361,16 @@ export component LibraryPage inherits Rectangle {
                 padding-top: 8px;
                 padding-bottom: 8px;
                 spacing: Theme.s2;
+                // (each row says what it chooses, so they read as the filters they are)
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: @tr("Show");
+                        font-size: Theme.t-caption;
+                        font-weight: 700;
+                        color: Theme.ink2;
+                    }
+                }
                 for c[i] in [@tr("All"), @tr("Liked"), @tr("Downloaded"), @tr("On this phone"), @tr("History"), @tr("Artists")]: Chip {
                     text: c;
                     on: App.lib-filter == i;
@@ -408,35 +418,36 @@ export component LibraryPage inherits Rectangle {
                 color: Theme.ink2;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
+                overflow: elide;
             }
             // which of the phone's folders make up the library (with the phone's songs shown)
             if App.folders.length > 0 && (App.lib-filter == 0 || App.lib-filter == 3): IconButton {
                 icon: "folder";
                 clicked => { App.folders-open = true; }
             }
-            // songs or albums (not for History, an order of plays, nor Artists)
-            if App.lib-filter != 4 && App.lib-filter != 5: IconButton {
-                icon: App.lib-albums ? "note" : "album";
-                clicked => { App.set-lib-albums(!App.lib-albums); }
+            // songs or albums (not for History, an order of plays, nor Artists): said in words,
+            // the order too, each a chip that changes when tapped
+            if App.lib-filter != 4 && App.lib-filter != 5: VerticalLayout {
+                alignment: center;
+                padding-right: Theme.s1;
+                Chip {
+                    text: App.lib-albums ? @tr("Albums") : @tr("Songs");
+                    icon: App.lib-albums ? "album" : "note";
+                    clicked => { App.set-lib-albums(!App.lib-albums); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Chip {
+                    text: App.lib-sort == 0 ? @tr("Recent") : App.lib-sort == 1 ? @tr("Title") : @tr("Artist");
+                    icon: "sort";
+                    clicked => { App.set-lib-sort(mod(App.lib-sort + 1, 3)); }
+                }
             }
             IconButton {
                 icon: "shuffle";
                 enabled: App.lib-rows.length > 0;
                 clicked => { App.lib-shuffle(); }
-            }
-            Rectangle {
-                width: 48px;
-                IconButton {
-                    icon: "sort";
-                    clicked => { App.set-lib-sort(mod(App.lib-sort + 1, 3)); }
-                }
-            }
-            Text {
-                text: App.lib-sort == 0 ? @tr("Recent") : App.lib-sort == 1 ? @tr("Title") : @tr("Artist");
-                font-size: Theme.t-caption;
-                color: Theme.ink2;
-                vertical-alignment: center;
-                width: 56px;
             }
             IconButton {
                 icon: root.finding ? "close" : "search";
@@ -1438,17 +1449,14 @@ export component SettingsPage inherits Rectangle {
                     title: @tr("Restore");
                     tapped => { App.import(); }
                 }
-            }
-            HorizontalLayout {
-                padding-left: Theme.s4;
-                height: 64px;
-                Text {
-                    vertical-alignment: center;
-                    text: "nekozame Tunes " + App.version;
-                    font-size: Theme.t-caption;
-                    color: Theme.ink2;
+                SettingRow {
+                    icon: "new";
+                    title: @tr("Version");
+                    value: "nekozame Tunes " + App.version;
+                    tappable: false;
                 }
             }
+            Rectangle { height: 32px; }
         }
     }
 }
@@ -1509,6 +1517,10 @@ export component ListPage inherits Rectangle {
                     pad: 5px;
                     source: App.list-image;
                     has-image: App.list-has-image;
+                    // (a tap: on the whole screen)
+                    TouchArea {
+                        clicked => { App.zoom-image = App.list-image; App.zoom-open = App.list-has-image; App.zoom-full(1); }
+                    }
                 }
                 VerticalLayout {
                     alignment: end;
@@ -1647,6 +1659,10 @@ export component ArtistPage inherits Rectangle {
                         color: #ffffff;
                         wrap: word-wrap;
                         overflow: elide;
+                    }
+                    // (a tap: the photo on the whole screen)
+                    TouchArea {
+                        clicked => { App.zoom-image = App.artist-image; App.zoom-open = App.artist-has-image; App.zoom-full(2); }
                     }
                 }
             }

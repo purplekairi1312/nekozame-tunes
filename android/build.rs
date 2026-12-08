@@ -1,5 +1,12 @@
 
 fn main() {
+    // the version people see (versionName in app/build.gradle.kts, "1.0.0-beta.14"), for Settings
+    let gradle = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("app/build.gradle.kts");
+    println!("cargo:rerun-if-changed={}", gradle.display());
+    let name = std::fs::read_to_string(&gradle).ok().and_then(|g| {
+        g.lines().find_map(|l| l.trim().strip_prefix("versionName = ").map(|v| v.trim_matches('"').to_string()))
+    });
+    println!("cargo:rustc-env=NZT_VERSION={}", name.unwrap_or_else(|| std::env::var("CARGO_PKG_VERSION").unwrap_or_default()));
     // the pages, with their Spanish and Catalan (translations/<lang>/LC_MESSAGES/*.po) in them
     let config = slint_build::CompilerConfiguration::new()
         .with_bundled_translations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("translations"))
