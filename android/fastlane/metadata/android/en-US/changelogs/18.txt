@@ -1,0 +1,6 @@
+- A song you downloaded plays from its file, not the stream, wherever you find it (YouTube Music, Bandcamp, SoundCloud): matched by its artist and title or its MusicBrainz recording
+- Downloaded songs show a tick (the downloaded icon) next to where they're from, in every list
+- Downloading something again asks first: only the missing songs, or all again, replacing the files there
+- Your Navidrome/Subsonic or Jellyfin server's likes come into the app (its stars or favorites), and liking or unliking one of its songs here does the same there
+- Your server's playlists show in the library with the others
+- A playlist you make here can go to your server too, if you switch on "Also on my server" in its menu: there it has the songs the server has (its own, and others it has under the same artist and title); the whole playlist stays in the app

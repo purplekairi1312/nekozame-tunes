@@ -86,6 +86,13 @@ impl Source for Subsonic {
         Ok(out)
     }
     fn open(&self, list: &str) -> Result<(String, Vec<Track>), String> {
+        // (one of your playlists there)
+        if let Some(id) = list.strip_prefix("subsonic:playlist:") {
+            let r = self.call("getPlaylist.view", &format!("&id={}", enc(id)))?;
+            let p = &r["playlist"];
+            let tracks = p["entry"].as_array().into_iter().flatten().map(|s| self.track(s)).collect();
+            return Ok((p["name"].as_str().unwrap_or("").to_string(), tracks));
+        }
         let id = list.strip_prefix("subsonic:album:").ok_or(crate::tr!("not an album"))?;
         let r = self.call("getAlbum.view", &format!("&id={}", enc(id)))?;
         let a = &r["album"];
@@ -95,5 +102,38 @@ impl Source for Subsonic {
     fn stream(&self, t: &Track) -> Option<String> {
         let id = t.item.as_deref()?.strip_prefix("subsonic:")?;
         Some(self.api("stream.view", &format!("&id={}", enc(id))))
+    }
+    /// the songs you starred
+    fn liked(&self) -> Result<Vec<Track>, String> {
+        let r = self.call("getStarred2.view", "")?;
+        Ok(r["starred2"]["song"].as_array().into_iter().flatten().map(|s| self.track(s)).collect())
+    }
+    fn set_liked(&self, t: &Track, on: bool) -> Result<(), String> {
+        let id = t.item.as_deref().and_then(|i| i.strip_prefix("subsonic:")).ok_or("not one of the server's songs")?;
+        self.call(if on { "star.view" } else { "unstar.view" }, &format!("&id={}", enc(id))).map(|_| ())
+    }
+    fn save_playlist(&self, name: &str, songs: &[Track]) -> Result<(), String> {
+        let ids: String = songs.iter().filter_map(|t| t.item.as_deref()?.strip_prefix("subsonic:")).map(|id| format!("&songId={}", enc(id))).collect();
+        // (one of that name: its songs replaced, the API's own way, by its id)
+        let r = self.call("getPlaylists.view", "")?;
+        let have = r["playlists"]["playlist"].as_array().into_iter().flatten().find(|p| p["name"] == name && p["owner"] == self.user.as_str()).and_then(|p| p["id"].as_str()).map(str::to_string);
+        let which = match have {
+            Some(id) => format!("&playlistId={}", enc(&id)),
+            None => format!("&name={}", enc(name)),
+        };
+        self.call("createPlaylist.view", &format!("{which}{ids}")).map(|_| ())
+    }
+    fn playlists(&self) -> Result<Vec<Found>, String> {
+        let r = self.call("getPlaylists.view", "")?;
+        Ok(r["playlists"]["playlist"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|p| Found::List {
+                title: p["name"].as_str().unwrap_or("").to_string(),
+                by: p["owner"].as_str().unwrap_or("").to_string(),
+                url: format!("subsonic:playlist:{}", p["id"].as_str().unwrap_or("")),
+            })
+            .collect())
     }
 }

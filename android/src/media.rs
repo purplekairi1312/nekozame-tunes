@@ -194,6 +194,7 @@ pub fn song_of(p: &Path) -> Track {
             t.number = tag.track();
             t.disc = tag.disk();
             t.year = tag.date().map(|d| d.year.to_string());
+            t.mb_recording = tag.get_string(lofty::prelude::ItemKey::MusicBrainzRecordingId).map(str::to_string);
         }
     }
     t

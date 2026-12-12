@@ -443,11 +443,17 @@ export component SongRow inherits Rectangle {
                 text: root.item.title;
                 ink: root.item.current ? Theme.accent : Theme.ink;
             }
-            if root.item.sub != "" || root.item.src != "" || root.item.ai || root.item.q != "": HorizontalLayout {
+            if root.item.sub != "" || root.item.src != "" || root.item.ai || root.item.q != "" || root.item.got: HorizontalLayout {
                 spacing: 6px;
                 if root.item.src != "": SrcBadge {
                     y: (parent.height - self.height) / 2;
                     text: root.item.src;
+                }
+                if root.item.got: Sym {
+                    y: (parent.height - self.height) / 2;
+                    name: "downloaded";
+                    size: 14px;
+                    tint: Theme.accent;
                 }
                 if root.item.q != "": QBadge {
                     y: (parent.height - self.height) / 2;

@@ -19,6 +19,22 @@ pub trait Source: Send + Sync {
     fn stream(&self, _t: &Track) -> Option<String> {
         None
     }
+    /// the songs you liked there (a server's stars or favorites): none where there's no such thing
+    fn liked(&self) -> Result<Vec<Track>, String> {
+        Ok(Vec::new())
+    }
+    /// a song of its liked there, or not any more
+    fn set_liked(&self, _t: &Track, _on: bool) -> Result<(), String> {
+        Err("no likes there".into())
+    }
+    /// a playlist of yours there, made or (one of that name there already) its songs replaced
+    fn save_playlist(&self, _name: &str, _songs: &[Track]) -> Result<(), String> {
+        Err("no playlists there".into())
+    }
+    /// your playlists there, as lists to open
+    fn playlists(&self) -> Result<Vec<Found>, String> {
+        Ok(Vec::new())
+    }
 }
 
 /// a source's lists are named "ID:..."; this finds which one

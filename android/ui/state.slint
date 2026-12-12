@@ -25,6 +25,8 @@ export struct Row {
     // YouTube labels it as made with AI; its sound's icon ("q-hires"…), or none
     ai: bool,
     q: string,
+    // downloaded: a copy of it is on the phone (it plays from there)
+    got: bool,
     image: image,
     has-image: bool,
 }

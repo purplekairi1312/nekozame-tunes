@@ -132,6 +132,10 @@ pub struct Playlist {
     /// changed since YouTube Music's copy was last made the same
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dirty: bool,
+    /// a copy on your Subsonic or Jellyfin server too, with the songs it has (off unless you
+    /// switch it on, in the playlist's menu)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub server: bool,
 }
 
 impl Playlist {

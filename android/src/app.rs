@@ -428,6 +428,10 @@ pub enum Msg {
     /// a link opened with the app, once read: a song to play, or an artist's name
     LinkSong(Result<Track, String>),
     LinkArtist(Result<String, String>),
+    /// a server's liked songs (Subsonic's stars, Jellyfin's favorites): which source, and them
+    ServerLiked(String, Vec<Track>),
+    /// a few words shown at the bottom (from a thread)
+    Say(String),
     OpenDefaults,
     SetMono(bool),
     SetBalance(f32),
@@ -860,6 +864,8 @@ enum Target {
     /// a Bandcamp purchase about to be downloaded: which format (its key, name, artist, cover;
     /// and, when it was found while downloading from elsewhere, those songs, still offered)
     Formats(String, String, String, Option<String>, Vec<Track>),
+    /// songs to download, some or all of them downloaded before: the missing ones, or all again
+    Again(Vec<Track>),
 }
 
 enum Sleep {
@@ -1116,12 +1122,14 @@ pub struct RowData {
     /// YouTube labels it as made with AI; its sound in a few characters
     ai: bool,
     q: SharedString,
+    /// a copy of it is in your downloads (it plays from there)
+    got: bool,
 }
 
 fn rows(v: Vec<RowData>) -> ModelRc<Row> {
     ModelRc::new(VecModel::from(
         v.into_iter()
-            .map(|r| Row { title: r.title, sub: r.sub, right: r.right, tag: r.tag, kind: r.kind, current: r.current, liked: r.liked, src: src_icon(r.src).into(), ai: r.ai, q: r.q, image: Default::default(), has_image: false })
+            .map(|r| Row { title: r.title, sub: r.sub, right: r.right, tag: r.tag, kind: r.kind, current: r.current, liked: r.liked, src: src_icon(r.src).into(), ai: r.ai, q: r.q, got: r.got, image: Default::default(), has_image: false })
             .collect::<Vec<_>>(),
     ))
 }
@@ -1157,6 +1165,43 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
+/// your downloads (Music/nekozame-tunes), by what they are: the same song from YouTube Music,
+/// Bandcamp or SoundCloud plays from its file, and its row shows it's downloaded
+static DOWNLOADED: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, (String, String)>>> = std::sync::LazyLock::new(Default::default);
+
+/// a song's names as downloads are known by: its artist and title (only letters and digits,
+/// whatever YouTube adds to titles left out), and its MusicBrainz recording
+fn download_keys(t: &Track) -> Vec<String> {
+    let w = |x: &str| x.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let mut keys = Vec::new();
+    let (artist, title) = (w(t.artist.split([',', '&']).next().unwrap_or(&t.artist)), w(&mb::plain_title(&t.title)));
+    if !artist.is_empty() && !title.is_empty() {
+        keys.push(format!("{artist}\u{1f}{title}"));
+    }
+    if let Some(r) = t.mb_recording.as_deref().filter(|r| !r.is_empty()) {
+        keys.push(format!("mb:{r}"));
+    }
+    keys
+}
+
+/// the downloaded file of this song, if there is one (a file itself: none)
+fn downloaded(t: &Track) -> Option<String> {
+    if t.path.is_some() {
+        return None;
+    }
+    let known = DOWNLOADED.lock().ok()?;
+    download_keys(t).iter().find_map(|k| known.get(k).map(|d| d.0.clone()))
+}
+
+/// the downloaded file's sound ("Opus 160k"), when it plays from there
+fn downloaded_sound(t: &Track) -> Option<String> {
+    if t.path.is_some() {
+        return None;
+    }
+    let known = DOWNLOADED.lock().ok()?;
+    download_keys(t).iter().find_map(|k| known.get(k).map(|d| d.1.clone())).filter(|s| !s.is_empty())
+}
+
 fn song_row(t: &Track, current: bool, likes: &Likes) -> RowData {
     let mut sub: Vec<String> = Vec::new();
     if !t.artist.is_empty() {
@@ -1178,13 +1223,14 @@ fn song_row(t: &Track, current: bool, likes: &Likes) -> RowData {
         src: t.origin(),
         ai: false,
         q: t.sound.as_str().into(),
+        got: downloaded(t).is_some(),
     }
 }
 
 fn found_row(f: &Found, likes: &Likes) -> RowData {
     match f {
         Found::Song(t) => song_row(t, false, likes),
-        Found::List { title, by, .. } => RowData { title: title.into(), sub: by.into(), right: "".into(), tag: "".into(), kind: 1, current: false, liked: false, src: "", ai: false, q: "".into() },
+        Found::List { title, by, .. } => RowData { title: title.into(), sub: by.into(), right: "".into(), tag: "".into(), kind: 1, current: false, liked: false, src: "", ai: false, q: "".into(), got: false },
     }
 }
 
@@ -1689,6 +1735,8 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
         s.show_playlists();
     }
     s.read_saved();
+    // (your downloads known from the start: what's downloaded plays from its file)
+    s.load_downloads();
     if !s.first && s.setup.on("files") {
         s.scan();
     }
@@ -2063,9 +2111,41 @@ impl State {
         });
     }
 
+    /// the rows on show, their downloaded tick brought up to date
+    fn retick(&self) {
+        let got_found = |v: &[Found]| -> Vec<bool> { v.iter().map(|f| matches!(f, Found::Song(t) if downloaded(t).is_some())).collect() };
+        let got_songs = |v: &[Track]| -> Vec<bool> { v.iter().map(|t| downloaded(t).is_some()).collect() };
+        let list = match self.details.last().map(|d| &d.1) {
+            Some(Detail::List { items, .. }) => got_found(items),
+            _ => Vec::new(),
+        };
+        let results = if self.kind == 5 { Vec::new() } else { got_found(&self.results) };
+        let queue = got_songs(&self.queue);
+        let lib = if self.look.lib_albums && self.lib_filter != 4 && self.lib_filter != 5 { Vec::new() } else { got_songs(&self.lib) };
+        self.ui(move |ui| {
+            use slint::Model;
+            let app = ui.global::<App>();
+            let tick = |m: ModelRc<Row>, got: &[bool]| {
+                if m.row_count() != got.len() {
+                    return;
+                }
+                for (i, g) in got.iter().enumerate() {
+                    if let Some(mut r) = m.row_data(i).filter(|r| r.got != *g) {
+                        r.got = *g;
+                        m.set_row_data(i, r);
+                    }
+                }
+            };
+            tick(app.get_list_rows(), &list);
+            tick(app.get_results(), &results);
+            tick(app.get_queue(), &queue);
+            tick(app.get_lib_rows(), &lib);
+        });
+    }
+
     fn show_results(&self) {
         if self.kind == 5 {
-            let lines: Vec<RowData> = self.artists_found.iter().map(|f| RowData { title: f.name.clone().into(), sub: crate::i18n::t("Artist").into(), right: "".into(), tag: "".into(), kind: 3, current: false, liked: false, src: "", ai: false, q: "".into() }).collect();
+            let lines: Vec<RowData> = self.artists_found.iter().map(|f| RowData { title: f.name.clone().into(), sub: crate::i18n::t("Artist").into(), right: "".into(), tag: "".into(), kind: 3, current: false, liked: false, src: "", ai: false, q: "".into(), got: false }).collect();
             self.set_arts(0, self.artists_found.iter().map(|f| f.picture.clone().into_iter().collect()).collect());
             self.ui(move |ui| ui.global::<App>().set_results(rows(lines)));
             return;
@@ -2198,6 +2278,8 @@ impl State {
         };
         // its sound: the source's own words, else what the engine read of this same song
         let q = match &t {
+            // (playing from its download: the file's sound, not the stream's)
+            Some(t) if downloaded_sound(t).is_some() => downloaded_sound(t).unwrap_or_default(),
             Some(t) if !t.sound.is_empty() => t.sound.clone(),
             Some(t) if self.now_sound.0 == t.key() => self.now_sound.1.clone(),
             _ => String::new(),
@@ -2306,7 +2388,7 @@ impl State {
         let lines: Vec<RowData> = lists
             .iter()
             .map(|(f, _)| match f {
-                Found::List { title, by, .. } => RowData { title: title.into(), sub: "".into(), right: by.into(), tag: "".into(), kind: 1, current: false, liked: false, src: "", ai: false, q: "".into() },
+                Found::List { title, by, .. } => RowData { title: title.into(), sub: "".into(), right: by.into(), tag: "".into(), kind: 1, current: false, liked: false, src: "", ai: false, q: "".into(), got: false },
                 Found::Song(t) => song_row(t, false, &self.likes),
             })
             .collect();
@@ -2334,7 +2416,7 @@ impl State {
             .map(|(i, t)| {
                 // a guide's way: who broadcasts it in the box, what it plays beside
                 let (tag, sub) = t.artist.split_once(" · ").unwrap_or((t.artist.as_str(), ""));
-                RowData { title: t.title.clone().into(), sub: sub.into(), right: "".into(), tag: tag.into(), kind: 2, current: Some(t.key()) == current, liked: i < mine, src: "", ai: false, q: t.sound.as_str().into() }
+                RowData { title: t.title.clone().into(), sub: sub.into(), right: "".into(), tag: tag.into(), kind: 2, current: Some(t.key()) == current, liked: i < mine, src: "", ai: false, q: t.sound.as_str().into(), got: false }
             })
             .collect();
         let arts: Vec<Option<String>> = shown.iter().map(|t| t.art.clone()).collect();
@@ -2801,10 +2883,11 @@ impl State {
                     self.open_menu(Target::Formats(key, title, by, cover, tracks));
                     return;
                 }
-                self.download_songs(tracks);
+                self.download_or_ask(tracks);
             }
             Msg::Downloaded(r) => match r {
                 Ok(what) => {
+                    self.load_downloads();
                     let short = what.strip_prefix("/storage/emulated/0/").unwrap_or(&what).to_string();
                     self.say(crate::i18n::tf("Saved: {}", &[&short]));
                 }
@@ -3403,6 +3486,30 @@ impl State {
                 }
             }
             // what the accounts hold, added to what's here
+            Msg::Say(w) => self.say(w),
+            Msg::ServerLiked(id, songs) => {
+                // the server's likes are its songs' likes: liked here as there (what was taken
+                // away there, taken away here too)
+                let prefix = format!("{id}:");
+                let keys: std::collections::HashSet<String> = songs.iter().map(|t| t.key()).collect();
+                self.likes.liked.retain(|k| !k.starts_with(&prefix) || keys.contains(k));
+                for k in &keys {
+                    if !self.likes.disliked.contains(k) {
+                        self.likes.liked.insert(k.clone());
+                    }
+                }
+                self.likes.save();
+                self.liked_songs.retain(|t| !t.key().starts_with(&prefix) || keys.contains(&t.key()));
+                for t in songs {
+                    if !self.liked_songs.iter().any(|x| x.key() == t.key()) && self.likes.mark(&t.key()) == Mark::Like {
+                        self.liked_songs.push(t);
+                    }
+                }
+                store::save(&liked_file(), &self.liked_songs);
+                self.show_library();
+                self.show_queue();
+                self.show_now();
+            }
             Msg::SavedRead(albums, artists) => {
                 let a = self.saved.add_albums(albums);
                 let b = self.saved.add_artists(artists, now());
@@ -3805,6 +3912,15 @@ impl State {
             }
             Msg::Downloads(mut all) => {
                 crate::tags::apply(&mut all);
+                // (whichever names each file has: its artist and title, its recording)
+                let map: std::collections::HashMap<String, (String, String)> = all.iter().filter_map(|t| t.path.clone().map(|p| (t, (p, t.sound.clone())))).flat_map(|(t, d)| download_keys(t).into_iter().map(move |k| (k, d.clone()))).collect();
+                if let Ok(mut d) = DOWNLOADED.lock() {
+                    *d = map;
+                }
+                // (the rows shown now, ticked where they're downloaded: changed in place, so
+                // nothing scrolls back to the top)
+                self.retick();
+                self.show_now();
                 self.downloads = all;
                 if self.lib_filter == 2 || self.lib_filter == 0 {
                     self.show_library();
@@ -5398,6 +5514,10 @@ impl State {
     /// how a song's audio is got: its address for Android's player and its sound for the
     /// waveform and MilkDrop (a station's is its own way, in start)
     fn resolver(&self, t: &Track) -> Option<Box<dyn FnOnce() -> Result<(String, Option<Arc<Spectrum>>), String> + Send>> {
+        // (downloaded: its file, not the stream, when it's still there)
+        if let Some(path) = downloaded(t).filter(|p| Path::new(p).exists()) {
+            return Some(Box::new(move || Ok((path.clone(), viz::from_file(&path)))));
+        }
         let server = t.item.as_deref().and_then(|i| sources::owner(&self.extra, i)).cloned();
         if let Some(src) = server {
             let tt = t.clone();
@@ -5669,8 +5789,24 @@ impl State {
     fn read_saved(&self) {
         use nekozame_tunes_core::saved::Album;
         let tx_bought = self.tx.clone();
+        let servers: Vec<_> = self.extra.iter().filter(|s| matches!(s.id(), "subsonic" | "jellyfin")).cloned().collect();
+        // (a playlist of yours sent there isn't brought back as another)
+        let mine: Vec<String> = self.playlists.iter().map(|p| p.name.clone()).collect();
         self.spawn(move || {
             let (mut albums, mut artists) = (Vec::new(), Vec::new());
+            // your servers' playlists, with the rest of the library's, and their likes
+            for src in &servers {
+                for f in src.playlists().unwrap_or_default() {
+                    if let Found::List { title, url, .. } = f
+                        && !mine.contains(&title)
+                    {
+                        albums.push(Album { title, url, ..Default::default() });
+                    }
+                }
+                if let Ok(liked) = src.liked() {
+                    let _ = tx_bought.send(Msg::ServerLiked(src.id().to_string(), liked));
+                }
+            }
             if let Ok(a) = account() {
                 for l in a.albums().unwrap_or_default() {
                     let url = if l.id.starts_with("MPREb") { format!("https://music.youtube.com/browse/{}", l.id) } else { format!("https://music.youtube.com/playlist?list={}", l.id) };
@@ -6766,6 +6902,16 @@ impl State {
     }
 
     /// the open list's songs
+    /// these songs downloaded, or (some downloaded before) a question first: the missing ones,
+    /// or all again
+    fn download_or_ask(&mut self, tracks: Vec<Track>) {
+        if tracks.iter().any(|t| downloaded(t).is_some()) {
+            self.open_menu(Target::Again(tracks));
+        } else {
+            self.download_songs(tracks);
+        }
+    }
+
     /// these songs downloaded (from YouTube Music, or wherever each one plays from)
     fn download_songs(&mut self, tracks: Vec<Track>) {
         let extra = self.extra.clone();
@@ -6987,10 +7133,27 @@ impl State {
                 let sub = if !elsewhere { crate::i18n::t("Download as") } else { crate::i18n::t("You bought this on Bandcamp. Download as") };
                 (title.clone(), sub, cover.clone(), items)
             }
+            Target::Again(tracks) => {
+                let have = tracks.iter().filter(|t| downloaded(t).is_some()).count();
+                let missing = tracks.len() - have;
+                let mut items = Vec::new();
+                if missing > 0 {
+                    items.push(crate::MenuItem { icon: "download".into(), label: crate::i18n::tf("Download the {} missing", &[&missing.to_string()]).into(), code: 59 });
+                }
+                items.push(item("download", if tracks.len() == 1 { "Download again (replace it)" } else { "Download all again (replace them)" }, 60));
+                let title = if tracks.len() == 1 { tracks[0].title.clone() } else { tracks.first().map(|t| t.album.clone()).unwrap_or_default() };
+                let sub = if tracks.len() == 1 { crate::i18n::t("Already downloaded") } else { crate::i18n::tf("{} of {} already downloaded", &[&have.to_string(), &tracks.len().to_string()]) };
+                (title, sub, tracks.first().and_then(|t| t.art.clone()), items)
+            }
             Target::List(f) => {
                 let Found::List { title, by, url } = f else { return };
                 let mut items = vec![item("play", "Play", 14), item("play-next", "Play next", 1), item("add-queue", "Add to queue", 2)];
                 if url.starts_with("local:playlist:") {
+                    // (a copy on your server: only when you say so)
+                    if self.extra.iter().any(|s| matches!(s.id(), "subsonic" | "jellyfin")) {
+                        let on = self.playlists.iter().any(|p| Some(p.name.as_str()) == url.strip_prefix("local:playlist:") && p.server);
+                        items.push(item(if on { "check" } else { "upload" }, if on { "Also on my server: on" } else { "Also on my server" }, 61));
+                    }
                     items.push(item("delete", "Delete playlist", 15));
                 }
                 if list_link(url).is_some() {
@@ -7109,6 +7272,11 @@ impl State {
                     self.open_menu(Target::Formats(key, title, by, cover, vec![t]));
                     return;
                 }
+                // (downloaded before: asked whether again)
+                if downloaded(&t).is_some() {
+                    self.open_menu(Target::Again(vec![t]));
+                    return;
+                }
                 let extra = self.extra.clone();
                 self.say(crate::i18n::tf("Downloading {}…", &[&t.title]));
                 self.spawn(move || Msg::Downloaded(crate::download::song(t, &extra).map(|p| p.display().to_string())));
@@ -7134,6 +7302,7 @@ impl State {
                     p.dirty = p.sync;
                     store::save_playlist(p);
                     let pl = p.clone();
+                    self.to_servers(&pl);
                     if pl.sync && self.setup.on("account") {
                         self.sync_playlist(pl);
                     }
@@ -7218,7 +7387,17 @@ impl State {
                     java::share(&list_words(&title, &by, &link));
                 }
             }
-            (Target::Formats(.., elsewhere), 58) => self.download_songs(elsewhere),
+            (Target::Formats(.., elsewhere), 58) => self.download_or_ask(elsewhere),
+            (Target::Again(tracks), 59) => self.download_songs(tracks.into_iter().filter(|t| downloaded(t).is_none()).collect()),
+            (Target::Again(tracks), 60) => {
+                // (the files there now go first: a new one may be another kind, .opus for .m4a)
+                for t in &tracks {
+                    if let Some(p) = downloaded(t) {
+                        let _ = std::fs::remove_file(&p);
+                    }
+                }
+                self.download_songs(tracks);
+            }
             (Target::Formats(key, ..), c) if (100..100 + BOUGHT_FORMATS.len() as i32).contains(&c) => {
                 let format = BOUGHT_FORMATS[(c - 100) as usize].0;
                 self.say("Getting your purchase ready…");
@@ -7260,6 +7439,20 @@ impl State {
                     };
                     let _ = tx.send(Msg::QueueAll(r.map(|(_, t)| t), next));
                 });
+            }
+            (Target::List(Found::List { url, .. }), 61) => {
+                let Some(name) = url.strip_prefix("local:playlist:") else { return };
+                if let Some(p) = self.playlists.iter_mut().find(|p| p.name == name) {
+                    p.server = !p.server;
+                    store::save_playlist(p);
+                    let p = p.clone();
+                    if p.server {
+                        self.say(crate::i18n::tf("{} goes to your server too, with the songs it has", &[&p.name]));
+                        self.to_servers(&p);
+                    } else {
+                        self.say(crate::i18n::tf("{} isn't sent to your server any more (the copy there stays)", &[&p.name]));
+                    }
+                }
             }
             (Target::List(Found::List { url, .. }), 15) => {
                 if let Some(name) = url.strip_prefix("local:playlist:") {
@@ -7303,6 +7496,57 @@ impl State {
         self.show_queue();
         self.show_library();
         self.send_likes();
+        // (a song of your server's: liked or not there too, as a star or a favorite)
+        if mark != Mark::Dislike
+            && let Some(src) = t.item.as_deref().and_then(|i| sources::owner(&self.extra, i)).filter(|s| matches!(s.id(), "subsonic" | "jellyfin")).cloned()
+        {
+            let (t, tx) = (t.clone(), self.tx.clone());
+            std::thread::spawn(move || {
+                if let Err(e) = src.set_liked(&t, mark == Mark::Like) {
+                    let _ = tx.send(Msg::Say(crate::i18n::tf("Your server didn't take the like: {}", &[&e])));
+                }
+            });
+        }
+    }
+
+    /// a playlist of yours, the same on your servers (Subsonic, Jellyfin): their own songs in
+    /// it, in a playlist of that name there (made, or its songs replaced)
+    fn to_servers(&self, p: &Playlist) {
+        if !p.server {
+            return;
+        }
+        for src in self.extra.iter().filter(|s| matches!(s.id(), "subsonic" | "jellyfin")) {
+            let prefix = format!("{}:", src.id());
+            let (src, name, tx, all) = (src.clone(), p.name.clone(), self.tx.clone(), p.tracks.clone());
+            std::thread::spawn(move || {
+                // its own songs as they are; the others (YouTube's, SoundCloud's…) when the
+                // server has that very song (the same artist and title), else left out there
+                let w = |x: &str| x.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+                let songs: Vec<Track> = all
+                    .iter()
+                    .filter(|t| t.kind.is_none())
+                    .filter_map(|t| {
+                        if t.item.as_deref().is_some_and(|i| i.starts_with(&prefix)) {
+                            return Some(t.clone());
+                        }
+                        let (artist, title) = (w(t.artist.split([',', '&']).next().unwrap_or(&t.artist)), w(&mb::plain_title(&t.title)));
+                        if artist.is_empty() || title.is_empty() {
+                            return None;
+                        }
+                        src.search(&format!("{} {}", t.artist, mb::plain_title(&t.title))).ok()?.into_iter().find_map(|f| match f {
+                            Found::Song(x) if w(&x.title) == title && w(&x.artist).contains(&artist) => Some(x),
+                            _ => None,
+                        })
+                    })
+                    .collect();
+                if songs.is_empty() {
+                    return;
+                }
+                if let Err(e) = src.save_playlist(&name, &songs) {
+                    let _ = tx.send(Msg::Say(crate::i18n::tf("{} not saved on your server: {}", &[&name, &e])));
+                }
+            });
+        }
     }
 
     /// songs into a playlist (made when it's new)
@@ -7315,6 +7559,7 @@ impl State {
         }
         p.dirty = p.sync;
         store::save_playlist(&p);
+        self.to_servers(&p);
         if p.sync && logged && !p.tracks.is_empty() {
             self.sync_playlist(p);
         }
@@ -7352,7 +7597,7 @@ impl State {
             if self.look.lib_sort != 0 {
                 names.sort_by_key(|n| n.to_lowercase());
             }
-            let lines: Vec<RowData> = names.iter().map(|n| RowData { title: n.into(), sub: "".into(), right: "".into(), tag: "".into(), kind: 1, current: false, liked: false, src: "", ai: false, q: "".into() }).collect();
+            let lines: Vec<RowData> = names.iter().map(|n| RowData { title: n.into(), sub: "".into(), right: "".into(), tag: "".into(), kind: 1, current: false, liked: false, src: "", ai: false, q: "".into(), got: false }).collect();
             self.set_arts(5, names.iter().map(|_| Vec::new()).collect());
             let empty: SharedString = crate::i18n::t(if q.is_empty() { "Artists you follow show up here." } else { "Nothing found" }).into();
             self.lib.clear();
@@ -7456,7 +7701,7 @@ impl State {
                     let count = if n == 1 { crate::i18n::t("1 song") } else { crate::i18n::tf("{} songs", &[&n.to_string()]) };
                     let sub = if artist.is_empty() { count } else { format!("{artist} · {count}") };
                     let playing = songs.iter().any(|t| Some(t.key()) == current);
-                    RowData { title: album.into(), sub: sub.into(), right: "".into(), tag: "".into(), kind: 2, current: playing, liked: false, src: "", ai: false, q: "".into() }
+                    RowData { title: album.into(), sub: sub.into(), right: "".into(), tag: "".into(), kind: 2, current: playing, liked: false, src: "", ai: false, q: "".into(), got: false }
                 })
                 .collect();
             self.set_arts(5, groups.iter().map(|g| g.2.iter().find_map(|t| arts_of(t, &self.mb).into_iter().next()).into_iter().collect()).collect());

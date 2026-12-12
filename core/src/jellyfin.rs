@@ -41,6 +41,26 @@ impl Jellyfin {
             .map_err(|e| e.to_string())
     }
 
+    fn send(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
+        let url = format!("{}{path}", self.url.trim_end_matches('/'));
+        let auth = format!("{CLIENT}, Token=\"{}\"", self.token);
+        let mut r = match (method, body) {
+            ("POST", Some(b)) => ureq::post(&url).header("Authorization", &auth).header("User-Agent", agent()).send_json(b),
+            ("POST", None) => ureq::post(&url).header("Authorization", &auth).header("User-Agent", agent()).send_empty(),
+            _ => ureq::delete(&url).header("Authorization", &auth).header("User-Agent", agent()).call(),
+        }
+        .map_err(|e| e.to_string())?;
+        Ok(r.body_mut().read_json().unwrap_or(Value::Null))
+    }
+
+    /// a favorite added (POST) or taken away (DELETE)
+    fn favorite(&self, id: &str, on: bool) -> Result<(), String> {
+        let url = format!("{}/Users/{}/FavoriteItems/{}", self.url.trim_end_matches('/'), self.user_id, enc(id));
+        let auth = format!("{CLIENT}, Token=\"{}\"", self.token);
+        let r = if on { ureq::post(&url).header("Authorization", &auth).header("User-Agent", agent()).send_empty() } else { ureq::delete(&url).header("Authorization", &auth).header("User-Agent", agent()).call() };
+        r.map(|_| ()).map_err(|e| e.to_string())
+    }
+
     /// with an API key there's no user: the first one's library is shown
     pub fn who(&mut self) -> Result<(), String> {
         if self.user_id.is_empty() {
@@ -95,10 +115,56 @@ impl Source for Jellyfin {
         Ok(out)
     }
     fn open(&self, list: &str) -> Result<(String, Vec<Track>), String> {
+        // (one of your playlists there: in its own order)
+        if let Some(id) = list.strip_prefix("jellyfin:playlist:") {
+            let v = self.get(&format!("/Playlists/{}/Items?UserId={}&Fields=ProviderIds", enc(id), self.user_id))?;
+            let tracks: Vec<Track> = v["Items"].as_array().into_iter().flatten().filter(|s| s["Type"] == "Audio").map(|s| self.track(s)).collect();
+            let name = self.get(&format!("/Users/{}/Items/{}", self.user_id, enc(id))).ok().and_then(|p| p["Name"].as_str().map(str::to_string)).unwrap_or_default();
+            return Ok((name, tracks));
+        }
         let id = list.strip_prefix("jellyfin:album:").ok_or(crate::tr!("not an album"))?;
         let v = self.get(&format!("/Users/{}/Items?ParentId={}&Fields=ProviderIds&SortBy=ParentIndexNumber,IndexNumber", self.user_id, enc(id)))?;
         let tracks: Vec<Track> = v["Items"].as_array().into_iter().flatten().map(|s| self.track(s)).collect();
         Ok((tracks.first().map(|t| t.album.clone()).unwrap_or_default(), tracks))
+    }
+    /// your favorite songs
+    fn liked(&self) -> Result<Vec<Track>, String> {
+        let v = self.get(&format!("/Users/{}/Items?Recursive=true&IncludeItemTypes=Audio&Filters=IsFavorite&Fields=ProviderIds", self.user_id))?;
+        Ok(v["Items"].as_array().into_iter().flatten().map(|s| self.track(s)).collect())
+    }
+    fn set_liked(&self, t: &Track, on: bool) -> Result<(), String> {
+        let id = t.item.as_deref().and_then(|i| i.strip_prefix("jellyfin:")).ok_or("not one of the server's songs")?;
+        self.favorite(id, on)
+    }
+    fn save_playlist(&self, name: &str, songs: &[Track]) -> Result<(), String> {
+        let ids: Vec<&str> = songs.iter().filter_map(|t| t.item.as_deref()?.strip_prefix("jellyfin:")).collect();
+        let v = self.get(&format!("/Users/{}/Items?Recursive=true&IncludeItemTypes=Playlist", self.user_id))?;
+        let have = v["Items"].as_array().into_iter().flatten().find(|p| p["Name"] == name).and_then(|p| p["Id"].as_str()).map(str::to_string);
+        match have {
+            // (one of that name: emptied, then its songs put in again in their order)
+            Some(id) => {
+                let now = self.get(&format!("/Playlists/{}/Items?UserId={}", enc(&id), self.user_id))?;
+                let entries: Vec<&str> = now["Items"].as_array().into_iter().flatten().filter_map(|i| i["PlaylistItemId"].as_str()).collect();
+                if !entries.is_empty() {
+                    self.send("DELETE", &format!("/Playlists/{}/Items?EntryIds={}", enc(&id), entries.join(",")), None)?;
+                }
+                if !ids.is_empty() {
+                    self.send("POST", &format!("/Playlists/{}/Items?Ids={}&UserId={}", enc(&id), ids.join(","), self.user_id), None)?;
+                }
+                Ok(())
+            }
+            None => self.send("POST", "/Playlists", Some(json!({"Name": name, "Ids": ids, "UserId": self.user_id, "MediaType": "Audio"}))).map(|_| ()),
+        }
+    }
+    fn playlists(&self) -> Result<Vec<Found>, String> {
+        let v = self.get(&format!("/Users/{}/Items?Recursive=true&IncludeItemTypes=Playlist", self.user_id))?;
+        Ok(v["Items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|p| p["MediaType"].as_str().is_none_or(|m| m == "Audio"))
+            .map(|p| Found::List { title: p["Name"].as_str().unwrap_or("").to_string(), by: String::new(), url: format!("jellyfin:playlist:{}", p["Id"].as_str().unwrap_or("")) })
+            .collect())
     }
     fn stream(&self, t: &Track) -> Option<String> {
         let id = t.item.as_deref()?.strip_prefix("jellyfin:")?;
