@@ -1,0 +1,3 @@
+- Links opened with the app work: a YouTube or YouTube Music song plays, an album or playlist opens, an artist's channel opens their page; Bandcamp albums and songs and SoundCloud songs too (before, the link was only put in Search's box)
+- Links can be shared to the app (Share → nekozame Tunes in YouTube, Bandcamp, SoundCloud or a browser)
+- Downloading something you bought on Bandcamp always asks which files you want (FLAC, MP3 320, ALAC and so on), also from the library's albums and a single song's menu

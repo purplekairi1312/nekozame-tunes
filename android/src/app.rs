@@ -425,6 +425,9 @@ pub enum Msg {
     SetLevelling(bool),
     SetHifi(bool),
     OpenLink(String),
+    /// a link opened with the app, once read: a song to play, or an artist's name
+    LinkSong(Result<Track, String>),
+    LinkArtist(Result<String, String>),
     OpenDefaults,
     SetMono(bool),
     SetBalance(f32),
@@ -4061,6 +4064,14 @@ impl State {
                 self.ui(move |ui| ui.global::<App>().set_hifi(on));
             }
             Msg::OpenLink(url) => java::open_url(&url),
+            Msg::LinkSong(r) => match r {
+                Ok(t) => self.play_now(t),
+                Err(e) => self.say(plain(&e)),
+            },
+            Msg::LinkArtist(r) => match r {
+                Ok(name) => self.open_artist(&name),
+                Err(e) => self.say(plain(&e)),
+            },
             Msg::OpenDefaults => java::open_defaults(),
             Msg::OpenHeadphones => {
                 self.headphone_shown.clear();
@@ -6387,8 +6398,7 @@ impl State {
                             ui.global::<App>().set_sheet_open(false);
                             ui.global::<App>().set_queue_open(false);
                         });
-                        let _ = self.tx.send(Msg::SetTab(1));
-                        let _ = self.tx.send(Msg::Search(what));
+                        self.open_link(&what);
                     }
                 }
                 java::Event::SkinPicked(path, name) => self.spawn(move || {
@@ -6776,8 +6786,10 @@ impl State {
     /// the Bandcamp purchase this song is in, if you bought it (the same artist and title,
     /// whatever YouTube adds to its titles): its key, name, artist and cover
     fn bought_copy(&self, t: &Track) -> Option<(String, String, String, Option<String>)> {
-        if t.item.as_deref().is_some_and(|i| i.starts_with("bcfan:")) {
-            return None;
+        // (one of the purchase's own songs: that purchase, asked which files)
+        if let Some(key) = t.item.as_deref().and_then(|i| i.strip_prefix("bcfan:")).and_then(|r| r.split(':').next()) {
+            let name = if t.album.is_empty() { t.title.clone() } else { t.album.clone() };
+            return Some((key.to_string(), name, t.artist.clone(), t.art.clone()));
         }
         let same = |a: &str, b: &str| {
             let w = |x: &str| x.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
@@ -6797,6 +6809,44 @@ impl State {
             Some(Detail::Artist(p)) => p.songs.clone(),
             None => Vec::new(),
         }
+    }
+
+    /// a link opened with the app (from a browser, or shared to it): a song plays, an album
+    /// or playlist opens, an artist's page opens; anything else is searched for
+    fn open_link(&mut self, link: &str) {
+        let u = link.trim().to_string();
+        let host = u.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or("").to_lowercase();
+        let query = |key: &str| u.split(['?', '&']).find_map(|p| p.strip_prefix(key)).map(|v| v.split('#').next().unwrap_or(v).to_string()).filter(|v| !v.is_empty());
+        let after = |mark: &str| u.split(mark).nth(1).map(|r| r.split(['/', '?', '#', '&']).next().unwrap_or("").to_string()).filter(|v| !v.is_empty());
+        let list = |url: String| Found::List { url, title: String::new(), by: String::new() };
+        if host.ends_with("youtube.com") || host == "youtu.be" {
+            let song = nekozame_tunes_core::search::id_in(&u).filter(|_| u.contains("v=") || host == "youtu.be" || u.contains("/shorts/"));
+            if let Some(id) = song {
+                self.spawn(move || Msg::LinkSong(yt::song(&id)));
+            } else if let Some(l) = query("list=") {
+                self.pick(list(format!("https://music.youtube.com/playlist?list={l}")));
+            } else if let Some(b) = after("/browse/") {
+                self.pick(list(format!("https://music.youtube.com/browse/{b}")));
+            } else if let Some(c) = after("/channel/") {
+                self.spawn(move || Msg::LinkArtist(yt::artist_name(&c)));
+            } else {
+                self.search_link(u);
+            }
+        } else if host.ends_with(".bandcamp.com") && u.contains("/album/") {
+            self.pick(list(format!("bandcamp:{u}")));
+        } else if host.ends_with(".bandcamp.com") && crate::pages::is_bandcamp_song(&u) {
+            self.spawn(move || Msg::LinkSong(crate::pages::bandcamp_open(&u).and_then(|(_, t)| t.into_iter().next().ok_or_else(|| crate::i18n::t("Bandcamp only plays that one to buyers")))));
+        } else if host.ends_with("soundcloud.com") {
+            self.spawn(move || Msg::LinkSong(crate::pages::soundcloud_link(&u)));
+        } else {
+            self.search_link(u);
+        }
+    }
+
+    /// a link the app doesn't open itself: in Search's box, searched for
+    fn search_link(&mut self, u: String) {
+        let _ = self.tx.send(Msg::SetTab(1));
+        let _ = self.tx.send(Msg::Search(u));
     }
 
     fn open_artist(&mut self, name: &str) {
@@ -6930,10 +6980,11 @@ impl State {
             Target::Formats(_, title, _, cover, elsewhere) => {
                 let mut items: Vec<_> = BOUGHT_FORMATS.iter().enumerate().map(|(i, (_, label))| item("download", label, 100 + i as i32)).collect();
                 // (found in your purchases while downloading from YouTube: that way still there)
-                if !elsewhere.is_empty() {
+                let elsewhere = elsewhere.iter().any(|t| !t.item.as_deref().is_some_and(|i| i.starts_with("bcfan:")));
+                if elsewhere {
                     items.push(item("download", "Download from YouTube anyway", 58));
                 }
-                let sub = if elsewhere.is_empty() { crate::i18n::t("Download as") } else { crate::i18n::t("You bought this on Bandcamp. Download as") };
+                let sub = if !elsewhere { crate::i18n::t("Download as") } else { crate::i18n::t("You bought this on Bandcamp. Download as") };
                 (title.clone(), sub, cover.clone(), items)
             }
             Target::List(f) => {

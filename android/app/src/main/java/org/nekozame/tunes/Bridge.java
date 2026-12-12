@@ -70,7 +70,18 @@ public final class Bridge {
 
     /** what the app was opened with: a web link as it is; a file copied to where Rust can read it */
     static void opened(Activity a, Intent i) {
-        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return;
+        if (i == null) return;
+        // a link shared to the app: the first address in what was shared
+        if (Intent.ACTION_SEND.equals(i.getAction())) {
+            String text = i.getStringExtra(Intent.EXTRA_TEXT);
+            if (text == null) return;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://\\S+").matcher(text);
+            if (!m.find()) return;
+            openedWith = m.group();
+            events.add(OPENED);
+            return;
+        }
+        if (!Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return;
         final android.net.Uri u = i.getData();
         final Context c = a.getApplicationContext();
         String scheme = u.getScheme() == null ? "" : u.getScheme();

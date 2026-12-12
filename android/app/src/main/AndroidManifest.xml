@@ -44,6 +44,12 @@
                 <data android:host="m.soundcloud.com" />
                 <data android:host="*.bandcamp.com" />
             </intent-filter>
+            <!-- a link shared to the app (YouTube's, Bandcamp's or SoundCloud's Share) -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
             <!-- a music file opened with the app ("Open with", from a file manager) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

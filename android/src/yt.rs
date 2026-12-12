@@ -147,6 +147,36 @@ pub fn stream(id: &str) -> Result<(String, Option<std::sync::Arc<crate::proxy::A
 }
 
 /// an album or playlist found by the search (its address): its title and songs
+/// one song by its video id, as YouTube Music has it (for a link opened with the app)
+pub fn song(id: &str) -> Result<Track, String> {
+    if !valid_id(id) {
+        return Err("not a song".into());
+    }
+    let y = yt()?;
+    y.rt.block_on(async {
+        let d = y.rp.query().music_details(id).await.map_err(|e| e.to_string())?;
+        let t = d.track;
+        Ok(Track {
+            yt: Some(t.id.clone()),
+            title: t.name.clone(),
+            artist: t.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", "),
+            album: t.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+            duration: t.duration.map(f64::from),
+            art: t.cover.iter().max_by_key(|c| c.width).map(|c| c.url.clone()),
+            ..Default::default()
+        })
+    })
+}
+
+/// an artist's name from their YouTube Music channel ("UC…")
+pub fn artist_name(channel: &str) -> Result<String, String> {
+    if !channel.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+        return Err("not an artist".into());
+    }
+    let y = yt()?;
+    y.rt.block_on(async { y.rp.query().music_artist(channel, false).await.map(|a| a.name).map_err(|e| e.to_string()) })
+}
+
 pub fn open(url: &str) -> Result<(String, Vec<Track>), String> {
     if let Some(browse) = url.strip_prefix("https://music.youtube.com/browse/") {
         return search::album(browse);

@@ -159,6 +159,15 @@ fn sc_track(t: &Value) -> Option<Track> {
     })
 }
 
+/// a SoundCloud song's page (soundcloud.com/someone/a-song): the song
+pub fn soundcloud_link(url: &str) -> Result<Track, String> {
+    let v = api(&format!("/resolve?url={}", enc(url)))?;
+    if v["kind"] != "track" {
+        return Err("only SoundCloud's songs open here".into());
+    }
+    sc_track(&v).ok_or_else(|| "not a song".into())
+}
+
 pub struct SoundCloud;
 
 impl Source for SoundCloud {
