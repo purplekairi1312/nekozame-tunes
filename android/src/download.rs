@@ -128,8 +128,9 @@ pub fn song(mut t: Track, sources: &[Arc<dyn Source>]) -> Result<PathBuf, String
     }
     let (bytes, mime) = if let Some(id) = t.yt.as_deref() {
         // the best of it: opus (WebM, put into Ogg as it is), else AAC
-        let (url, size, mime) = crate::yt::best_audio_for_keeping(id)?;
-        let (_, a) = proxy::serve(&url, size, &mime).ok_or("no proxy")?;
+        let found = crate::yt::best_audio_for_keeping(id)?;
+        let (_, a) = crate::yt::serve(id, &found).ok_or("no proxy")?;
+        let mime = found.mime;
         let b = whole(&a)?;
         if mime.contains("webm") { (webm_to_opus(b)?, "audio/opus".to_string()) } else { (b, mime) }
     } else if let Some(src) = t.item.as_deref().and_then(|i| crate::sources::owner(sources, i)) {

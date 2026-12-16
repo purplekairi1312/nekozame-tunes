@@ -11,8 +11,15 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 pub const PIECE: u64 = 1 << 20;
 
+/// how many times a piece is asked for before the song is given up
+const TRIES: u64 = 5;
+
+type Renew = Box<dyn Fn() -> Option<String> + Send + Sync>;
+
 pub struct Audio {
-    url: String,
+    url: Mutex<String>,
+    /// a new address for the same bytes, for when the one it has is refused halfway
+    renew: Option<Renew>,
     pub size: u64,
     mime: String,
     pieces: Mutex<HashMap<u64, Arc<Vec<u8>>>>,
@@ -37,12 +44,7 @@ impl Audio {
             }
         }
         let (from, to) = (i * PIECE, ((i + 1) * PIECE).min(self.size) - 1);
-        let got = ureq::get(&self.url)
-            .header("Range", &format!("bytes={from}-{to}"))
-            .call()
-            .and_then(|mut r| r.body_mut().with_config().limit(PIECE + 1).read_to_vec())
-            .map_err(|e| std::io::Error::other(e.to_string()))
-            .and_then(|b| if b.len() as u64 == to - from + 1 { Ok(Arc::new(b)) } else { Err(std::io::Error::other("YouTube stopped early")) });
+        let got = self.fetch(from, to).map(Arc::new);
         if let Ok(p) = &got {
             self.pieces.lock().unwrap().insert(i, p.clone());
         }
@@ -50,6 +52,41 @@ impl Audio {
         self.done.notify_all();
         got
     }
+
+    /// these bytes, asked for again when the network drops or YouTube refuses the address
+    /// (it does halfway through a song, at the second megabyte: about a minute in)
+    fn fetch(&self, from: u64, to: u64) -> std::io::Result<Vec<u8>> {
+        let mut tried = 1;
+        loop {
+            let url = self.url.lock().unwrap().clone();
+            let e = match get(&url, from, to) {
+                Ok(b) => return Ok(b),
+                Err(e) => e,
+            };
+            log::warn!("proxy: bytes {from}-{to}, try {tried}: {e}");
+            if tried >= TRIES || url.is_empty() {
+                return Err(e);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(300 * tried));
+            if let Some(new) = self.renew.as_ref().and_then(|r| r()) {
+                *self.url.lock().unwrap() = new;
+            }
+            tried += 1;
+        }
+    }
+}
+
+fn get(url: &str, from: u64, to: u64) -> std::io::Result<Vec<u8>> {
+    let b = ureq::get(url)
+        .config()
+        .timeout_connect(Some(std::time::Duration::from_secs(8)))
+        .timeout_recv_response(Some(std::time::Duration::from_secs(8)))
+        .build()
+        .header("Range", &format!("bytes={from}-{to}"))
+        .call()
+        .and_then(|mut r| r.body_mut().with_config().limit(PIECE + 1).read_to_vec())
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
+    if b.len() as u64 == to - from + 1 { Ok(b) } else { Err(std::io::Error::other("it stopped early")) }
 }
 
 /// a live stream (radio): its bytes as they come, the player's and the visualizer's alike
@@ -140,12 +177,18 @@ fn proxy() -> Option<&'static Proxy> {
 
 /// the address the player opens for this audio (YouTube's address, its size in bytes)
 pub fn serve(url: &str, size: u64, mime: &str) -> Option<(String, Arc<Audio>)> {
+    serve_renewed(url, size, mime, None)
+}
+
+/// the same, with a way to get a new address when this one stops working
+pub fn serve_renewed(url: &str, size: u64, mime: &str, renew: Option<Renew>) -> Option<(String, Arc<Audio>)> {
     let p = proxy()?;
     let mut next = p.next.lock().unwrap();
     *next += 1;
     let n = *next;
     let a = Arc::new(Audio {
-        url: url.to_string(),
+        url: Mutex::new(url.to_string()),
+        renew,
         size,
         mime: mime.to_string(),
         pieces: Mutex::new(HashMap::new()),
@@ -153,8 +196,9 @@ pub fn serve(url: &str, size: u64, mime: &str) -> Option<(String, Arc<Audio>)> {
         done: Condvar::new(),
     });
     let mut audio = p.audio.lock().unwrap();
-    // the song on and the one before (the player may still be reading it): no more in memory
-    audio.retain(|k, _| *k + 2 > n);
+    // the song on, and the ones got ready around it (the next one changes when the queue does,
+    // and the player may still come back to the one on): no more in memory
+    audio.retain(|k, _| *k + 4 > n);
     audio.insert(n, a.clone());
     Some((format!("http://127.0.0.1:{}/{n}", p.port), a))
 }
@@ -370,4 +414,90 @@ fn answer(conn: TcpStream) -> std::io::Result<()> {
         at = i * PIECE + to as u64;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// a server like YouTube's: /old gives the first megabyte and refuses the rest, /new gives
+    /// it all, /flaky drops every other request
+    fn youtube(data: Arc<Vec<u8>>) -> String {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let mut asked = 0;
+            for c in l.incoming().flatten() {
+                asked += 1;
+                let mut r = BufReader::new(c);
+                let (mut first, mut range) = (String::new(), (0, 0));
+                let _ = r.read_line(&mut first);
+                loop {
+                    let mut h = String::new();
+                    if r.read_line(&mut h).unwrap_or(0) == 0 || h.trim().is_empty() {
+                        break;
+                    }
+                    if let Some(v) = h.to_lowercase().strip_prefix("range: bytes=") {
+                        let (a, b) = v.trim().split_once('-').unwrap();
+                        range = (a.parse::<usize>().unwrap(), b.parse::<usize>().unwrap());
+                    }
+                }
+                let mut c = r.into_inner();
+                if first.contains("/flaky") && asked % 2 == 1 {
+                    continue;
+                }
+                if first.contains("/old") && range.0 >= PIECE as usize {
+                    let _ = c.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    continue;
+                }
+                let b = &data[range.0..=range.1];
+                let _ = c.write_all(format!("HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b.len()).as_bytes());
+                let _ = c.write_all(b);
+            }
+        });
+        at
+    }
+
+    fn song() -> Arc<Vec<u8>> {
+        Arc::new((0..PIECE as usize * 5 / 2).map(|i| (i * 7 + i / 251) as u8).collect())
+    }
+
+    /// the whole song, as the player reads it from our address
+    fn heard(local: &str) -> Result<Vec<u8>, String> {
+        ureq::get(local).call().map_err(|e| e.to_string())?.body_mut().with_config().limit(10 * PIECE).read_to_vec().map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn refused_after_a_megabyte_goes_on_with_a_new_address() {
+        let data = song();
+        let yt = youtube(data.clone());
+        let asked = Arc::new(AtomicUsize::new(0));
+        let (new, n) = (format!("{yt}/new"), asked.clone());
+        let renew: Renew = Box::new(move || {
+            n.fetch_add(1, Ordering::Relaxed);
+            Some(new.clone())
+        });
+        let (local, _a) = serve_renewed(&format!("{yt}/old"), data.len() as u64, "audio/mp4", Some(renew)).unwrap();
+        assert!(heard(&local).unwrap() == *data);
+        assert_eq!(asked.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn a_dropped_connection_is_tried_again() {
+        let data = song();
+        let yt = youtube(data.clone());
+        let (_, a) = serve(&format!("{yt}/flaky"), data.len() as u64, "audio/mp4").unwrap();
+        let all: Vec<u8> = (0..3).flat_map(|i| a.piece(i).unwrap().to_vec()).collect();
+        assert!(all == *data);
+    }
+
+    #[test]
+    fn refused_for_good_is_an_error_not_a_hang() {
+        let data = song();
+        let yt = youtube(data.clone());
+        let (_, a) = serve(&format!("{yt}/old"), data.len() as u64, "audio/mp4").unwrap();
+        assert!(a.piece(0).is_ok());
+        assert!(a.piece(1).is_err());
+    }
 }

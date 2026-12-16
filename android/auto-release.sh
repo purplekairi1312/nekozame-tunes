@@ -9,6 +9,10 @@
 #                            pass, it builds and it starts in an emulator (smoke-test.sh): the
 #                            next version, committed, tagged, published
 #
+#   auto-release.sh youtube  the ways the app asks YouTube for songs, tried (youtube-check.py).
+#                            When the first stops working and there's a better list, it's put in
+#                            the branch "youtube", where the apps fetch it: no new version needed
+#
 # "update" only works from a released commit: commits made since the last tag wait for a tag of
 # their own, so nothing unfinished goes out by itself. A step that fails stops it there, with
 # nothing pushed; the next run starts again from what's on the server.
@@ -199,8 +203,31 @@ update() {
     publish "android-v$n"
 }
 
+youtube() {
+    fresh
+    t=$(mktemp -d)
+    # the list the apps have now: the branch's, or the source's while there's none
+    git -C "$SRC" show origin/youtube:youtube.json >"$t/now.json" 2>/dev/null || cp "$SRC/youtube.json" "$t/now.json"
+    r=0
+    python3 "$SRC/android/youtube-check.py" "$t/now.json" "$t/youtube.json" >"$NZT_WORK/youtube.log" 2>&1 || r=$?
+    case $r in
+        0) say "YouTube: fine" ;;
+        10)
+            git -C "$t" init -q -b youtube
+            git -C "$t" add youtube.json
+            git -C "$t" -c user.name="$(git -C "$SRC" config user.name)" -c user.email="$(git -C "$SRC" config user.email)" \
+                commit -q -m "The ways YouTube is asked, brought up to date"
+            git -C "$t" push -q -f "$NZT_GIT" youtube || { rm -rf "$t"; die "YouTube: the new list couldn't be pushed"; }
+            say "YouTube: $(tail -n 1 "$NZT_WORK/youtube.log")"
+            ;;
+        *) rm -rf "$t"; tail -n 12 "$NZT_WORK/youtube.log"; die "YouTube: nothing works, it needs a fix by hand" ;;
+    esac
+    rm -rf "$t"
+}
+
 case "${1:-}" in
     tags) tags ;;
     update) update ;;
-    *) echo "auto-release.sh tags | update"; exit 1 ;;
+    youtube) youtube ;;
+    *) echo "auto-release.sh tags | update | youtube"; exit 1 ;;
 esac

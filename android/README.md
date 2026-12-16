@@ -67,6 +67,7 @@ They make themselves, on the machine that holds the signing key (`auto-release.s
 - A tag `android-v1.2.3` (with the same `versionName`, and a new `versionCode`, in `app/build.gradle.kts`) is built, signed and put in nekozame's F-Droid repo within a quarter of an hour. GitHub then attaches that APK to the tag's release (`.github/workflows/android-release.yml`)
 - Once a week the crates it's built from are brought up to date (`cargo update`). When any changed, the tests pass and the new build starts in an emulator (`smoke-test.sh`), it's released as the next version by itself. That's how fixes in the libraries reach phones (RustyPipe's above all, which follows YouTube's changes) without anyone doing anything
 - Commits made since the last tag are never released by themselves: they wait for their tag
+- YouTube changes how it gives its audio now and then. The ways the app asks for it are in `youtube.json`: several, the next one used when one fails. The app fetches the newest list from this repository's `youtube` branch, twice a day, and `auto-release.sh youtube` tries them and puts a better list there (from yt-dlp's clients), so a fix needs no new version
 - Slint stays at its exact version (three of its crates are patched here, `patches/`), as do Gradle, the NDK and projectM: those change by hand
 
 ## For F-Droid

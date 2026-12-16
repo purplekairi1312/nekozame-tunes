@@ -7,7 +7,11 @@ set -eu
 APK=$1
 IMAGE="system-images;android-36;aosp_atd;x86_64"
 PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin
-avdmanager list avd 2>/dev/null | grep -q "Name: smoke" || echo no | avdmanager create avd -n smoke -k "$IMAGE" -d pixel_6 >/dev/null 2>&1
+# a new device each time: one left by a run cut short keeps its locks, and never starts again
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}/once"
+rm -rf "$ANDROID_AVD_HOME"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd -n smoke -k "$IMAGE" -d pixel_6 >/dev/null 2>&1
 emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -memory 2048 >/tmp/emulator.log 2>&1 &
 timeout 120 adb wait-for-device || { tail -n 20 /tmp/emulator.log; echo "the emulator didn't start"; exit 2; }
 i=0
