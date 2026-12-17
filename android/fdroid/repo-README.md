@@ -1,6 +1,6 @@
 # nekozame's F-Droid repo
 
-[nekozame Tunes](https://git.sr.ht/~purplekairi1312/nekozame-tunes) for Android, with updates through F-Droid.
+[nekozame Tunes](https://git.softnoise.space/nekozame-tunes/) for Android, with updates through F-Droid.
 
 In the F-Droid app: Settings → Repositories → +, and add
 

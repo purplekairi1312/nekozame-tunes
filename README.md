@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://git.sr.ht/~purplekairi1312/nekozame-tunes/blob/android/android/fastlane/metadata/android/en-US/images/icon.png" width="128" alt="">
+<img src="android/fastlane/metadata/android/en-US/images/icon.png" width="128" alt="">
 
 # nekozame Tunes
 
@@ -10,11 +10,11 @@ A music player for Android, written in Rust: streaming and your own files in one
 
 [Get it](#get-it) · [What it does](#what-it-does) · [Build it](#build-it) · [Credits](#credits)
 
-<img src="https://git.sr.ht/~purplekairi1312/nekozame-tunes/blob/android/android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="19%" alt="The player">
-<img src="https://git.sr.ht/~purplekairi1312/nekozame-tunes/blob/android/android/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="19%" alt="A Winamp skin, its equalizer and MilkDrop">
-<img src="https://git.sr.ht/~purplekairi1312/nekozame-tunes/blob/android/android/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="19%" alt="Home">
-<img src="https://git.sr.ht/~purplekairi1312/nekozame-tunes/blob/android/android/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="19%" alt="Search">
-<img src="https://git.sr.ht/~purplekairi1312/nekozame-tunes/blob/android/android/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="19%" alt="An artist's page">
+<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="19%" alt="The player">
+<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="19%" alt="A Winamp skin, its equalizer and MilkDrop">
+<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="19%" alt="Home">
+<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="19%" alt="Search">
+<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="19%" alt="An artist's page">
 
 </div>
 
@@ -26,7 +26,7 @@ A music player for Android, written in Rust: streaming and your own files in one
 
 All three are the same build, signed with the same key (SHA-256 `09:86:CF:CD:0B:41:02:D6:18:C1:01:DE:8B:EB:6B:CA:35:14:41:AA:DB:3F:80:7D:CB:1D:67:B8:3D:6C:24:8D`). Android 8 or newer.
 
-The source lives on [sourcehut](https://git.sr.ht/~purplekairi1312/nekozame-tunes). [GitHub](https://github.com/purplekairi1312/nekozame-tunes) has a mirror of it. Both have the releases.
+The source lives on [git.softnoise.space](https://git.softnoise.space/nekozame-tunes/). [GitHub](https://github.com/purplekairi1312/nekozame-tunes) has a mirror of it. Both have the releases.
 
 ## What it does
 

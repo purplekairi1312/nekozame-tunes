@@ -196,7 +196,7 @@ update() {
     build
     git -C "$SRC" add -A
     git -C "$SRC" commit -q -m "$n: crates brought up to date" -m "$what"
-    # (a tag with a note of its own: sourcehut gives a release page, with its APK, to those only)
+    # (a tag with a note of its own: GitHub and git.softnoise.space give it a release page, with its APK)
     git -C "$SRC" tag -a "android-v$n" -m "nekozame Tunes $n"
     git -C "$SRC" push -q origin "$BRANCH" "android-v$n" || die "couldn't push $n"
     [ -z "${NZT_BACKUP_GIT:-}" ] || git -C "$SRC" push -q "$NZT_BACKUP_GIT" "$BRANCH" "android-v$n" || say "the backup wasn't pushed"
