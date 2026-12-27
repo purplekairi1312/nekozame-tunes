@@ -1065,6 +1065,54 @@ fn inside(x: f32, y: f32, r: (u32, u32, u32, u32), slack: f32) -> bool {
     x >= r.0 as f32 - slack && x < (r.0 + r.2) as f32 + slack && y >= r.1 as f32 - slack && y < (r.1 + r.3) as f32 + slack
 }
 
+/// what a finger can be on in the main window
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Spot {
+    /// one of BUTTONS
+    Button(usize),
+    Volume,
+    Balance,
+    Seek,
+    Shuffle,
+    Repeat,
+    Eq,
+    Close,
+    Menu,
+}
+
+/// where each is, in the window's own pixels (x, y, width, height)
+const SPOTS: [(Spot, (u32, u32, u32, u32)); 14] = [
+    (Spot::Button(0), (16, 88, 23, 18)),
+    (Spot::Button(1), (39, 88, 23, 18)),
+    (Spot::Button(2), (62, 88, 23, 18)),
+    (Spot::Button(3), (85, 88, 23, 18)),
+    (Spot::Button(4), (108, 88, 22, 18)),
+    (Spot::Button(5), (136, 89, 22, 16)),
+    (Spot::Volume, (107, 57, 68, 13)),
+    (Spot::Balance, (177, 57, 38, 13)),
+    (Spot::Seek, (16, 72, 248, 10)),
+    (Spot::Shuffle, (164, 89, 47, 15)),
+    (Spot::Repeat, (210, 89, 28, 15)),
+    (Spot::Eq, (219, 58, 23, 12)),
+    (Spot::Close, (244, 3, 29, 9)),
+    (Spot::Menu, (6, 3, 9, 9)),
+];
+
+/// how far from a button a finger still counts as on it, in the skin's pixels. The buttons are
+/// drawn as small as the skin has them (a quarter of a fingertip on a phone); what they answer
+/// to is larger: a touch beside one goes to the nearest
+const REACH: f32 = 10.0;
+
+/// what the finger is on: the spot it's inside, else the nearest within REACH
+fn spot(x: f32, y: f32) -> Option<Spot> {
+    let far = |r: &(u32, u32, u32, u32)| {
+        let dx = (r.0 as f32 - x).max(x - (r.0 + r.2) as f32).max(0.0);
+        let dy = (r.1 as f32 - y).max(y - (r.1 + r.3) as f32).max(0.0);
+        dx.hypot(dy)
+    };
+    SPOTS.iter().map(|(s, r)| (*s, far(r))).filter(|(_, d)| *d <= REACH).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(s, _)| s)
+}
+
 /// one of the six buttons pressed: back, play, pause, stop, on, eject
 fn press(app: &App, n: usize) {
     match n {
@@ -1121,21 +1169,25 @@ fn touch(ui: &AppWindow, kind: i32, x: f32, y: f32) {
         let mut o = o.borrow_mut();
         let Some(on) = o.as_mut() else { return };
         let v = &mut on.view;
-        let button = |x: f32, y: f32| BUTTONS.iter().position(|b| inside(x, y, (b.0, b.1, b.2, b.3), 2.0));
+        let button = |x: f32, y: f32| match spot(x, y) {
+            Some(Spot::Button(n)) => Some(n),
+            _ => None,
+        };
         let along = |x: f32| ((x - 16.0 - 14.0) / 219.0).clamp(0.0, 1.0);
         match kind {
             0 => {
                 on.down = Some((x, y));
+                let on_what = spot(x, y);
                 v.held = button(x, y);
                 // the volume's slider, the balance's (its middle catching it)
-                if v.held.is_none() && inside(x, y, (107, 57, 68, 13), 3.0) {
+                if on_what == Some(Spot::Volume) {
                     v.sliding = 1;
-                } else if v.held.is_none() && inside(x, y, (177, 57, 38, 13), 3.0) {
+                } else if on_what == Some(Spot::Balance) {
                     v.sliding = 2;
                 }
                 if v.sliding != 0 {
                     slide = Some((v.sliding, x));
-                } else if v.held.is_none() && v.active && inside(x, y, (16, 72, 248, 10), 5.0) {
+                } else if v.active && on_what == Some(Spot::Seek) {
                     v.seeking = true;
                     v.at = (along(x) * 219.0) as u32;
                 }
@@ -1202,11 +1254,12 @@ fn touch(ui: &AppWindow, kind: i32, x: f32, y: f32) {
         press(&app, n);
     }
     if let Some((x, y)) = tap {
-        if inside(x, y, (164, 89, 47, 15), 1.0) {
+        let on_what = spot(x, y);
+        if on_what == Some(Spot::Shuffle) {
             app.invoke_toggle_shuffle();
-        } else if inside(x, y, (210, 89, 28, 15), 1.0) {
+        } else if on_what == Some(Spot::Repeat) {
             app.invoke_cycle_repeat();
-        } else if inside(x, y, (219, 58, 23, 12), 1.0) {
+        } else if on_what == Some(Spot::Eq) {
             // the skin's own equalizer window (the app's page when it has none, or the phone
             // no equalizer)
             if app.get_skin_has_eq() && app.get_eq_available() {
@@ -1214,10 +1267,10 @@ fn touch(ui: &AppWindow, kind: i32, x: f32, y: f32) {
             } else {
                 app.set_eq_open(true);
             }
-        } else if inside(x, y, (244, 3, 29, 9), 4.0) {
+        } else if on_what == Some(Spot::Close) {
             // minimise, shade, close: the player away
             app.set_sheet_open(false);
-        } else if inside(x, y, (6, 3, 9, 9), 5.0) {
+        } else if on_what == Some(Spot::Menu) {
             app.invoke_player_menu();
         }
     }
@@ -1258,7 +1311,7 @@ fn touch_eq(ui: &AppWindow, kind: i32, x: f32, y: f32) {
             0 => {
                 on.down = Some((x, y));
                 e.held = (0..11).find(|s| inside(x, y, (slider_x(*s), 38, 14, 63), 2.0));
-                e.button = if e.held.is_none() { BUTTONS.iter().position(|b| inside(x, y, *b, 3.0)) } else { None };
+                e.button = if e.held.is_none() { BUTTONS.iter().position(|b| inside(x, y, *b, 7.0)) } else { None };
                 if let Some(s) = e.held {
                     set = moved(e, s, y);
                 }
@@ -1270,7 +1323,7 @@ fn touch_eq(ui: &AppWindow, kind: i32, x: f32, y: f32) {
                     if on.eq_sent.elapsed().as_millis() >= 150 {
                         set = now;
                     }
-                } else if e.button.is_some() && e.button != BUTTONS.iter().position(|b| inside(x, y, *b, 3.0)) {
+                } else if e.button.is_some() && e.button != BUTTONS.iter().position(|b| inside(x, y, *b, 7.0)) {
                     e.button = None;
                 }
             }
@@ -1279,7 +1332,7 @@ fn touch_eq(ui: &AppWindow, kind: i32, x: f32, y: f32) {
                     set = moved(e, s, y);
                 } else if e.button.is_some() {
                     act = e.button;
-                } else if inside(x, y, (264, 3, 9, 9), 5.0) {
+                } else if inside(x, y, (264, 3, 9, 9), 9.0) {
                     close = true;
                 }
                 e.held = None;
@@ -1435,4 +1488,26 @@ pub fn fetch(skin: &Listed) -> Result<String, String> {
     let kept = keep(&tmp, &skin.name);
     let _ = std::fs::remove_file(&tmp);
     kept
+}
+
+#[cfg(test)]
+mod reach {
+    use super::{spot, Spot};
+
+    #[test]
+    fn a_touch_beside_a_button_is_on_it() {
+        // inside play
+        assert_eq!(spot(50.0, 95.0), Some(Spot::Button(1)));
+        // under the buttons' row, and left of the first
+        assert_eq!(spot(50.0, 113.0), Some(Spot::Button(1)));
+        assert_eq!(spot(9.0, 97.0), Some(Spot::Button(0)));
+        // between the seek bar and the buttons: whichever is nearer
+        assert_eq!(spot(50.0, 84.0), Some(Spot::Seek));
+        assert_eq!(spot(50.0, 86.0), Some(Spot::Button(1)));
+        // the small close and menu corners
+        assert_eq!(spot(270.0, 14.0), Some(Spot::Close));
+        assert_eq!(spot(2.0, 2.0), Some(Spot::Menu));
+        // the title's place: nothing
+        assert_eq!(spot(150.0, 35.0), None);
+    }
 }

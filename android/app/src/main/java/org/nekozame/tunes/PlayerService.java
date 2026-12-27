@@ -41,6 +41,10 @@ public class PlayerService extends Service {
     AudioManager audio;
     AudioFocusRequest focus;
     boolean prepared, loading;
+    // which asking (Bridge.asked) the player here is for: its news counts only while that's the last
+    int gen;
+    // paused because another app took the sound for a moment: it goes on when that's over
+    boolean pausedForFocus;
     // the next song, got ready ahead; fading: the crossfade under way
     MediaPlayer next;
     boolean nextPrepared, fading;
@@ -52,6 +56,7 @@ public class PlayerService extends Service {
         @Override
         public void onReceive(Context c, Intent i) {
             // headphones out: quiet
+            pausedForFocus = false;
             if (Bridge.engine) { if (Bridge.enginePlaying) Bridge.events.add(Bridge.ENGINE_PAUSE); return; }
             if (mp != null && prepared && mp.isPlaying()) toggle();
         }
@@ -117,9 +122,13 @@ public class PlayerService extends Service {
     void load() {
         release();
         dropNext();
+        gen = Bridge.asked;
+        pausedForFocus = false;
         if (Bridge.url == null) return;
-        // the engine's song: its sound is Rust's, there's no player to make
-        if (Bridge.engine) {
+        // the engine's song: its sound is Rust's, there's no player to make. (By what was asked
+        // for here, not Bridge.engine: another thread asking for the next song changes that one
+        // at once, and "engine" must never reach MediaPlayer as an address)
+        if ("engine".equals(Bridge.url)) {
             prepared = false;
             loading = false;
             update();
@@ -132,7 +141,7 @@ public class PlayerService extends Service {
         } catch (Exception e) {
             mp = null;
             loading = false;
-            Bridge.events.add(Bridge.FAILED);
+            Bridge.playerEvent(gen, Bridge.FAILED);
             update();
             return;
         }
@@ -161,7 +170,7 @@ public class PlayerService extends Service {
                 // gapless: Android started the next one itself (setNextMediaPlayer)
                 advance();
             } else {
-                Bridge.events.add(Bridge.ENDED);
+                Bridge.playerEvent(gen, Bridge.ENDED);
             }
         });
         m.setOnErrorListener((p, what, extra) -> {
@@ -173,7 +182,7 @@ public class PlayerService extends Service {
             // asked nothing more of it: a player in error answers only with more errors
             prepared = false;
             loading = false;
-            Bridge.events.add(Bridge.FAILED);
+            Bridge.playerEvent(gen, Bridge.FAILED);
             return true;
         });
     }
@@ -243,7 +252,7 @@ public class PlayerService extends Service {
         if (old != null && old != mp) old.release();
         Sound.set(mp, Sound.volume());
         speed(mp);
-        Bridge.events.add(Bridge.ADVANCED);
+        Bridge.playerEvent(gen, Bridge.ADVANCED);
         update();
     }
 
@@ -305,16 +314,44 @@ public class PlayerService extends Service {
             focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setOnAudioFocusChangeListener(change -> {
-                    // another app plays: pause
-                    if (change == AudioManager.AUDIOFOCUS_LOSS && Bridge.engine) { if (Bridge.enginePlaying) Bridge.events.add(Bridge.ENGINE_PAUSE); }
-                    else if (change == AudioManager.AUDIOFOCUS_LOSS && mp != null && prepared && mp.isPlaying()) toggle();
+                    if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                        // another app plays its music: pause, and stay so
+                        pausedForFocus = false;
+                        pauseNow();
+                    } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                        // another app's sound for a moment (a video, a call, a voice message):
+                        // pause, and go on when it's over
+                        // (a call, ringing or on, pauses it whatever is set)
+                        if ((Bridge.pauseForOthers || audio.getMode() != AudioManager.MODE_NORMAL) && isPlaying()) {
+                            pauseNow();
+                            pausedForFocus = true;
+                        }
+                    } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                        if (pausedForFocus) {
+                            pausedForFocus = false;
+                            if (Bridge.engine) Bridge.events.add(Bridge.ENGINE_RESUME);
+                            else if (mp != null && prepared && !mp.isPlaying()) toggle();
+                        }
+                    }
+                    // (AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK, a notification's sound: Android
+                    // lowers the music by itself and brings it back)
                 })
                 .build();
         }
         return audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
     }
 
+    /** paused, if it plays (not by the listener: by Android, or the headphones) */
+    void pauseNow() {
+        if (Bridge.engine) {
+            if (Bridge.enginePlaying) Bridge.events.add(Bridge.ENGINE_PAUSE);
+        } else if (mp != null && prepared && mp.isPlaying()) {
+            toggle();
+        }
+    }
+
     void toggle() {
+        pausedForFocus = false;
         if (Bridge.engine) {
             Bridge.events.add(Bridge.ENGINE_TOGGLE);
             return;

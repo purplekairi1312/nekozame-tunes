@@ -104,6 +104,9 @@ struct Look {
     bass: i32,
     #[serde(default)]
     virt: i32,
+    /// the music plays on over another app's sound for a moment (off: it pauses for it)
+    #[serde(default)]
+    over_others: bool,
     /// songs evened out in loudness
     #[serde(default = "yes")]
     levelling: bool,
@@ -389,6 +392,11 @@ pub enum Msg {
     // sound
     SetEqOn(bool),
     SetEqBand(usize, f32),
+    SetEqDb(usize, f32),
+    SetPauseForOthers(bool),
+    DeleteDownloads,
+    DownloadsDeleted(usize, usize),
+    SetEqTyped(usize, String),
     SetEqPreset(i32),
     SetPreamp(f32),
     OpenPresets,
@@ -519,7 +527,9 @@ pub enum Msg {
     EqInfo(String),
     ForgetLearned,
     /// the song started n didn't play: the next, if nothing else was asked for meanwhile
-    SkipFailed(u64),
+    /// a song failed: for the song asked for then, whether to go on to the next, and whether
+    /// the network answers
+    SkipFailed(u64, bool, bool),
     /// For you came back empty: why (no connection)
     HomeStatus(String),
     RetryHome,
@@ -786,6 +796,15 @@ struct State {
     preload_gain_sent: bool,
     /// songs that wouldn't play, in a row
     fails: u32,
+    /// which play (`play`'s number) the players are on. A song asked for is only theirs once
+    /// its audio is found; until then what they say (it ended, it failed) is about the song
+    /// before, and must not skip the new one
+    sounding: u64,
+    /// a song that stopped by a failure after it was heard (its key, the place): Play goes on
+    /// from there
+    retry_at: Option<(String, f64)>,
+    /// the equalizer band last tapped: which, where (-1 to 1) and when (a tap twice zeroes it)
+    eq_tapped: Option<(usize, f32, Instant)>,
     /// what the station on says it plays (its ICY title), as last shown
     on_air: String,
     /// the radio page: your own stations (kept), the stations shown (yours first), stations or
@@ -1025,11 +1044,15 @@ pub fn connect(ui: &AppWindow, tx: &Sender<Msg>) {
     // sound
     on!(on_set_eq_on, |b| Msg::SetEqOn(b));
     on!(on_set_eq_band, |i, v| Msg::SetEqBand(i as usize, v));
+    on!(on_set_eq_db, |i, db| Msg::SetEqDb(i as usize, db));
+    on!(on_set_eq_typed, |i, t| Msg::SetEqTyped(i as usize, t.to_string()));
     on!(on_set_eq_preset, |i| Msg::SetEqPreset(i));
     on!(on_set_bass, |v| Msg::SetBass(v));
     on!(on_set_eq_preamp, |v| Msg::SetPreamp(v));
     on!(on_set_virt, |v| Msg::SetVirt(v));
     on!(on_set_levelling, |b| Msg::SetLevelling(b));
+    on!(on_set_pause_for_others, |b| Msg::SetPauseForOthers(b));
+    on!(on_delete_downloads, Msg::DeleteDownloads);
     on!(on_set_hifi, |b| Msg::SetHifi(b));
     on!(on_open_link, |u| Msg::OpenLink(u.to_string()));
     on!(on_open_defaults, Msg::OpenDefaults);
@@ -1654,6 +1677,9 @@ fn run(tx: Sender<Msg>, rx: Receiver<Msg>) {
         preload_gain_sent: false,
         wave_blocks: 0,
         fails: 0,
+        sounding: 0,
+        retry_at: None,
+        eq_tapped: None,
         on_air: String::new(),
         my_stations: store::load(&my_stations_file()),
         liked_songs: {
@@ -4123,6 +4149,12 @@ impl State {
                 self.apply_eq();
             }
             Msg::SetEqBand(i, v) => {
+                // a tap twice on a band (the second soon after, at the same place): back to 0
+                let twice = self.eq_tapped.take().is_some_and(|(band, at, when)| band == i && (at - v).abs() < 0.12 && when.elapsed() < Duration::from_millis(450));
+                if twice {
+                    return self.set_eq_millibels(i, 0);
+                }
+                self.eq_tapped = Some((i, v, Instant::now()));
                 if self.look.eq_levels.len() != self.eq.freqs.len() {
                     self.look.eq_levels = self.eq.levels.clone();
                     self.look.eq_levels.resize(self.eq.freqs.len(), 0);
@@ -4133,6 +4165,12 @@ impl State {
                 self.look.eq_preset = -1;
                 self.apply_eq();
             }
+            // a band at so many dB (0 from a tap twice; any from the number typed)
+            Msg::SetEqDb(i, db) => self.set_eq_millibels(i, (db * 100.0).round() as i32),
+            Msg::SetEqTyped(i, text) => match crate::sound::typed_db(&text) {
+                Some(db) => self.set_eq_millibels(i, (db * 100.0).round() as i32),
+                None => self.say("That isn't a number"),
+            },
             Msg::SetEqPreset(p) => {
                 if p < 0 && self.look.eq_levels.len() != self.eq.freqs.len() {
                     self.look.eq_levels = self.eq.levels.clone();
@@ -4525,6 +4563,25 @@ impl State {
                 store::save(&look_file(), &self.look);
                 crate::engine::set_mono(on);
                 self.ui(move |ui| ui.global::<App>().set_mono(on));
+            }
+            Msg::SetPauseForOthers(on) => {
+                self.look.over_others = !on;
+                store::save(&look_file(), &self.look);
+                java::set_pause_for_others(on);
+                self.ui(move |ui| ui.global::<App>().set_pause_for_others(on));
+            }
+            // every downloaded song, gone from the phone (Storage; asked twice there)
+            Msg::DeleteDownloads => {
+                let files: Vec<String> = self.downloads.iter().filter_map(|t| t.path.clone()).collect();
+                self.spawn(move || {
+                    let gone = delete_downloads(&files);
+                    Msg::DownloadsDeleted(gone, files.len() - gone)
+                });
+            }
+            Msg::DownloadsDeleted(gone, kept) => {
+                self.say(if kept == 0 && gone == 1 { crate::i18n::t("1 file deleted") } else if kept == 0 { crate::i18n::tf("{} files deleted", &[&gone.to_string()]) } else { crate::i18n::tf("{} files deleted, {} couldn't be", &[&gone.to_string(), &kept.to_string()]) });
+                self.load_downloads();
+                self.spawn(|| Msg::Storage(storage_parts()));
             }
             Msg::SetLevelling(on) => {
                 self.look.levelling = on;
@@ -5065,9 +5122,13 @@ impl State {
                     Err(e) => log::info!("not got ready ahead: {e}"),
                 }
             }
-            Msg::SkipFailed(n) => {
+            Msg::SkipFailed(n, skip, on) => {
                 if n == self.play {
-                    self.next();
+                    if !on {
+                        self.say("No connection");
+                    } else if skip {
+                        self.next();
+                    }
                 }
             }
             Msg::HomeStatus(why) => self.ui(move |ui| ui.global::<App>().set_home_status(why.into())),
@@ -5096,6 +5157,7 @@ impl State {
                             self.ui(|ui| ui.global::<App>().set_stretch(0.0));
                         }
                         self.set_spectrum(spectrum);
+                        self.sounding = n;
                         self.seek_after = None;
                         self.url_on = Some(url.clone()).filter(|_| t.kind.is_none());
                         if t.kind.is_none() {
@@ -5107,7 +5169,8 @@ impl State {
                         self.last.loading = false;
                         self.ui(|ui| ui.global::<App>().set_loading(false));
                         self.say(crate::i18n::tf("Couldn't play it: {}", &[&plain(&e)]));
-                        self.failed();
+                        // (said already when it's the connection)
+                        self.failed(plain(&e) == crate::i18n::t("No connection"));
                     }
                     _ => {}
                 }
@@ -5741,6 +5804,7 @@ impl State {
             return;
         }
         self.begin(i);
+        self.sounding = self.play;
         self.set_spectrum(spectrum);
         self.last = java::State { loading: false, playing: true, ..Default::default() };
         self.loading_since = None;
@@ -5983,16 +6047,38 @@ impl State {
                 let n = self.showing;
                 // a new release, an artist's album: found on YouTube Music by its artist and name
                 if let Some(what) = url.strip_prefix("find:") {
-                    let what = what.replace('\u{1f}', " ");
+                    // (its artist and name; from a song's "Go to album", the song too)
+                    let (what, song_id, song) = find_parts(what);
                     let (extra, wanted) = (self.extra.clone(), title.to_lowercase());
                     let tx = self.tx.clone();
                     self.spawn(move || {
                         use nekozame_tunes_core::search::{self, Kind};
-                        let url = search::search(&what, Kind::Albums).ok().and_then(|f| f.into_iter().find_map(|x| match x {
+                        // the song's own album, as YouTube Music has it: a search by name
+                        // could land on a single, or another album, called the same
+                        if let Some(browse) = song_id.as_deref().and_then(search::album_of_song) {
+                            let u = format!("https://music.youtube.com/browse/{browse}");
+                            let opened = open_youtube(&u);
+                            if opened.is_ok() {
+                                let _ = tx.send(Msg::ListFound(n, u));
+                                return Msg::Opened(n, opened);
+                            }
+                        }
+                        let found: Vec<String> = search::search(&what, Kind::Albums).ok().into_iter().flatten().filter_map(|x| match x {
                             Found::List { url, .. } => Some(url),
                             _ => None,
-                        }));
-                        if let Some(u) = url {
+                        }).collect();
+                        // (from a song: of the first few found, the one that has the song)
+                        if !song.is_empty() || song_id.is_some() {
+                            for u in found.iter().take(4) {
+                                if let Ok(opened) = open_youtube(u)
+                                    && has_song(&opened.1, song_id.as_deref(), &song)
+                                {
+                                    let _ = tx.send(Msg::ListFound(n, u.clone()));
+                                    return Msg::Opened(n, Ok(opened));
+                                }
+                            }
+                        }
+                        if let Some(u) = found.into_iter().next() {
                             // (its real address, now it's known: what saving it needs)
                             let _ = tx.send(Msg::ListFound(n, u.clone()));
                             return Msg::Opened(n, open_youtube(&u));
@@ -6498,6 +6584,9 @@ impl State {
         }
         while let Some(e) = java::poll() {
             match e {
+                // (the song before's end, while the one asked for is still being found: that
+                // one comes, nothing to go on to)
+                java::Event::Ended if self.sounding != self.play => {}
                 java::Event::Ended => self.ended(),
                 java::Event::Advanced => self.advanced(),
                 java::Event::Back => self.back(),
@@ -6549,11 +6638,13 @@ impl State {
                 }
                 java::Event::NotSaved => self.say("Couldn't"),
                 java::Event::Imported(text) => self.imported(&text),
+                // (the song before's player failing while the new one is being found)
+                java::Event::Failed if self.sounding != self.play => {}
                 java::Event::Failed => {
                     self.last.loading = false;
                     self.say("Couldn't play it");
                     self.ui(|ui| ui.global::<App>().set_loading(false));
-                    self.failed();
+                    self.failed(false);
                 }
             }
         }
@@ -6607,7 +6698,9 @@ impl State {
             });
         }
         if st.playing {
-            if let Some(to) = self.seek_after.take() {
+            // (a song that had stopped by a failure, played again: on from where it stopped)
+            let again = self.retry_at.take().filter(|(k, _)| self.current().is_some_and(|t| t.key() == *k)).map(|x| x.1);
+            if let Some(to) = self.seek_after.take().or(again) {
                 java::seek(to);
             }
             self.loading_since = None;
@@ -7141,6 +7234,9 @@ impl State {
                     items.push(crate::MenuItem { icon: "download".into(), label: crate::i18n::tf("Download the {} missing", &[&missing.to_string()]).into(), code: 59 });
                 }
                 items.push(item("download", if tracks.len() == 1 { "Download again (replace it)" } else { "Download all again (replace them)" }, 60));
+                if have > 0 {
+                    items.push(item("delete", if tracks.len() == 1 { "Delete the download" } else { "Delete the downloads" }, 61));
+                }
                 let title = if tracks.len() == 1 { tracks[0].title.clone() } else { tracks.first().map(|t| t.album.clone()).unwrap_or_default() };
                 let sub = if tracks.len() == 1 { crate::i18n::t("Already downloaded") } else { crate::i18n::tf("{} of {} already downloaded", &[&have.to_string(), &tracks.len().to_string()]) };
                 (title, sub, tracks.first().and_then(|t| t.art.clone()), items)
@@ -7246,7 +7342,7 @@ impl State {
             (Target::Song(t, _, _), 5) => {
                 self.ui(|ui| ui.global::<App>().set_sheet_open(false));
                 let artist = crate::artist::main_artist(&t.artist);
-                let url = if t.url.as_deref().is_some_and(|u| u.starts_with('/')) { format!("local:album:{}", t.album) } else { format!("find:{artist}\u{1f}{}", t.album) };
+                let url = if t.url.as_deref().is_some_and(|u| u.starts_with('/')) { format!("local:album:{}", t.album) } else { format!("find:{artist}\u{1f}{}\u{1f}{}\u{1f}{}", t.album, t.yt.as_deref().unwrap_or(""), t.title) };
                 self.pick(Found::List { url, title: t.album.clone(), by: artist });
             }
             (Target::Song(t, _, _), 6) => {
@@ -7389,6 +7485,13 @@ impl State {
             }
             (Target::Formats(.., elsewhere), 58) => self.download_or_ask(elsewhere),
             (Target::Again(tracks), 59) => self.download_songs(tracks.into_iter().filter(|t| downloaded(t).is_none()).collect()),
+            (Target::Again(tracks), 61) => {
+                let files: Vec<String> = tracks.iter().filter_map(downloaded).collect();
+                self.spawn(move || {
+                    let gone = delete_downloads(&files);
+                    Msg::DownloadsDeleted(gone, files.len() - gone)
+                });
+            }
             (Target::Again(tracks), 60) => {
                 // (the files there now go first: a new one may be another kind, .opus for .m4a)
                 for t in &tracks {
@@ -7429,7 +7532,7 @@ impl State {
                         None if url.starts_with("bandcamp:") => crate::pages::Bandcamp.open(&url),
                         None if url.starts_with("find:") => {
                             use nekozame_tunes_core::search::{self, Kind};
-                            let what = url["find:".len()..].replace('\u{1f}', " ");
+                            let what = find_parts(&url["find:".len()..]).0;
                             match search::search(&what, Kind::Albums).ok().and_then(|f| f.into_iter().find_map(|x| if let Found::List { url, .. } = x { Some(url) } else { None })) {
                                 Some(u) => open_youtube(&u),
                                 None => Err(crate::i18n::t("Not on YouTube Music")),
@@ -7744,7 +7847,7 @@ impl State {
             app.set_eq_on(look.eq_on);
             app.set_eq_preset(look.eq_preset);
             app.set_eq_presets(model(eq.presets.iter().map(|p| crate::i18n::t(p).into()).collect::<Vec<SharedString>>()));
-            let bands: Vec<crate::EqBand> = eq.freqs.iter().enumerate().map(|(i, f)| crate::EqBand { label: crate::sound::label(*f).into(), level: eq.shown(eq.levels.get(i).copied().unwrap_or(0)) }).collect();
+            let bands: Vec<crate::EqBand> = eq.freqs.iter().enumerate().map(|(i, f)| crate::EqBand { label: crate::sound::label(*f).into(), level: eq.shown(eq.levels.get(i).copied().unwrap_or(0)), db: eq.levels.get(i).copied().unwrap_or(0) as f32 / 100.0 }).collect();
             app.set_eq_bands(model(bands));
             app.set_has_bass(eq.bass);
             app.set_has_virt(eq.virt);
@@ -7752,6 +7855,20 @@ impl State {
             app.set_eq_preamp(look.preamp);
             app.set_virt(look.virt as f32 / 1000.0);
         });
+    }
+
+    /// one band at this level (held to what the equalizer takes), the others as they are
+    fn set_eq_millibels(&mut self, i: usize, mb: i32) {
+        if self.look.eq_levels.len() != self.eq.freqs.len() {
+            self.look.eq_levels = self.eq.levels.clone();
+            self.look.eq_levels.resize(self.eq.freqs.len(), 0);
+        }
+        let (lo, hi) = (self.eq.min.min(self.eq.max), self.eq.max.max(self.eq.min));
+        if let Some(l) = self.look.eq_levels.get_mut(i) {
+            *l = mb.clamp(lo, hi);
+        }
+        self.look.eq_preset = -1;
+        self.apply_eq();
     }
 
     /// the equalizer as set, onto the player's sound; what it shows after
@@ -8053,6 +8170,9 @@ impl State {
             ui.global::<App>().set_multi(multi);
         });
         self.show_headphones();
+        let pause = !self.look.over_others;
+        java::set_pause_for_others(pause);
+        self.ui(move |ui| ui.global::<App>().set_pause_for_others(pause));
         let balance = self.look.balance;
         java::set_balance(balance);
         self.ui(move |ui| ui.global::<App>().set_balance(balance));
@@ -8106,6 +8226,8 @@ impl State {
                 app.set_space_open(false);
             } else if app.get_headphones_open() {
                 app.set_headphones_open(false);
+            } else if app.get_eq_open() && app.get_eq_ask() >= 0 {
+                app.set_eq_ask(-1);
             } else if app.get_eq_open() {
                 app.set_eq_open(false);
             } else if app.get_rewind_open() {
@@ -8140,17 +8262,26 @@ impl State {
         });
     }
 
-    /// a song that won't play: on to the next (not a station; and not when several in a row
-    /// failed, no network most likely)
-    fn failed(&mut self) {
+    /// a song that won't play. One that never started goes on to the next (not a station; and
+    /// not when several in a row failed). One that was playing and stopped stays where it is,
+    /// paused: Play goes on from there. Without network nothing is skipped: the songs are fine,
+    /// it's the connection (a file of the phone's doesn't need it)
+    fn failed(&mut self, offline: bool) {
         self.fails += 1;
-        if self.fails > 3 || self.current().is_none_or(|t| t.kind.as_deref() == Some("radio")) || self.next_place().is_none() {
-            return;
+        let Some(t) = self.current().cloned() else { return };
+        let heard = t.kind.is_none() && self.last.position > 1.0;
+        if heard {
+            self.retry_at = Some((t.key(), self.last.position));
         }
+        let skip = !heard && self.fails <= 3 && t.kind.as_deref() != Some("radio") && self.next_place().is_some();
+        let file = t.path.is_some();
         let (tx, n) = (self.tx.clone(), self.play);
         std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(1500));
-            let _ = tx.send(Msg::SkipFailed(n));
+            let began = Instant::now();
+            // (known and said already to be the connection: nothing to skip, nothing more to say)
+            let on = file || offline || online();
+            std::thread::sleep(Duration::from_millis(1500).saturating_sub(began.elapsed()));
+            let _ = tx.send(Msg::SkipFailed(n, skip && !offline, on));
         });
     }
 
@@ -8424,6 +8555,47 @@ fn size_words(bytes: u64) -> String {
 /// the files of answers looked up (they're asked for again when needed)
 const LOOKED_UP: [&str; 13] = ["musicbrainz.json", "known-artists.json", "artist-signs.json", "artist-signs-2.json", "youtube-ai.json", "artist-tags.json", "artist-genres.json", "artist-listeners.json", "similar-artists.json", "podcast-art.json", "somafm.json", "headphones-index.md", "for-you-2.json"];
 
+/// a "find:" address's parts: what to search for (the artist and the album's name), and from
+/// a song's "Go to album" the song's YouTube id and title
+fn find_parts(what: &str) -> (String, Option<String>, String) {
+    let mut p = what.split('\u{1f}');
+    let query = [p.next().unwrap_or(""), p.next().unwrap_or("")].join(" ").trim().to_string();
+    let id = p.next().filter(|i| !i.is_empty()).map(str::to_string);
+    (query, id, p.next().unwrap_or("").to_string())
+}
+
+/// the song is among these (by its id, else by its title)
+fn has_song(tracks: &[Track], id: Option<&str>, title: &str) -> bool {
+    let plain = |s: &str| s.to_lowercase().split(['(', '[']).next().unwrap_or("").trim().to_string();
+    tracks.iter().any(|t| (id.is_some() && t.yt.as_deref() == id) || (!title.is_empty() && plain(&t.title) == plain(title)))
+}
+
+/// these downloaded files deleted, with the folders they leave empty (never anything outside
+/// the downloads' own folder); Android's music list told. How many went
+fn delete_downloads(files: &[String]) -> usize {
+    let root = crate::download::music_dir();
+    let mut gone = 0;
+    for f in files {
+        let p = Path::new(f);
+        if !p.starts_with(&root) || p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+            continue;
+        }
+        if std::fs::remove_file(p).is_ok() {
+            gone += 1;
+            java::scan(f);
+            // (the album's folder, then the artist's, when nothing is left in them)
+            let mut dir = p.parent();
+            while let Some(d) = dir.filter(|d| *d != root && d.starts_with(&root)) {
+                if std::fs::remove_dir(d).is_err() {
+                    break;
+                }
+                dir = d.parent();
+            }
+        }
+    }
+    gone
+}
+
 /// what the app keeps on the phone: each part, its size, and whether it can be cleared here
 fn storage_parts() -> Vec<(&'static str, u64, bool)> {
     let state = store::state_dir();
@@ -8437,7 +8609,7 @@ fn storage_parts() -> Vec<(&'static str, u64, bool)> {
     let skins = folder_size(&store::data_dir().join("skins")) + folder_size(&store::data_dir().join("skin-fetched"));
     let all = folder_size(state.parent().unwrap_or(&state));
     vec![
-        ("Downloaded music", folder_size(&crate::download::music_dir()), false),
+        ("Downloaded music", folder_size(&crate::download::music_dir()), true),
         ("Visualizer presets", milk, true),
         ("Waveforms", waves, true),
         ("Looked-up details", looked, true),

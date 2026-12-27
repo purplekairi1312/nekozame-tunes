@@ -175,6 +175,10 @@ export component Field inherits Rectangle {
     in-out property <string> text;
     callback accepted(string);
     callback edited(string);
+    // the keyboard up at once (a form of one field)
+    public function take-focus() {
+        input.focus();
+    }
     height: 44px;
     border-radius: 22px;
     background: Theme.dark ? #ffffff14 : #4f3f6e10;

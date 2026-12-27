@@ -819,6 +819,20 @@ export component SettingsPage inherits Rectangle {
                         toggled => { App.set-levelling(!App.levelling); }
                     }
                 }
+                info-others := SettingRow {
+                    icon: "wave";
+                    title: @tr("Pause for other apps' sound");
+                    info: @tr("When another app plays something for a moment (a video, a voice message, a game), the music pauses and goes on after. Off: the music plays on over it. Another music app always pauses this one, and a call always does.");
+                    tapped => { App.set-pause-for-others(!App.pause-for-others); }
+                    Switch {
+                        y: (parent.height - self.height) / 2;
+                        on: App.pause-for-others;
+                        toggled => { App.set-pause-for-others(!App.pause-for-others); }
+                    }
+                }
+                if info-others.info-open: InfoText {
+                    text: @tr("When another app plays something for a moment (a video, a voice message, a game), the music pauses and goes on after. Off: the music plays on over it. Another music app always pauses this one, and a call always does.");
+                }
                 if App.now-title != "": SettingRow {
                     icon: "wave";
                     title: @tr("Output");

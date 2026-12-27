@@ -246,7 +246,7 @@ fn analyse(src: Box<dyn MediaSource>, out: &Spectrum) -> Result<(), String> {
     if let (Some(b), Some(frames)) = (bytes, track.codec_params.n_frames.filter(|f| *f > 0)) {
         out.kbps.store((b as f64 * 8.0 / (frames as f64 / rate) / 1000.0).round() as u32, Ordering::Relaxed);
     }
-    let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).map_err(|e| e.to_string())?;
+    let mut decoder = crate::opus::codecs().make(&track.codec_params, &DecoderOptions::default()).map_err(|e| e.to_string())?;
     let mut mono: Vec<f32> = Vec::new();
     let mut buf: Option<SampleBuffer<f32>> = None;
     // the waveform's block being summed: its samples' squares and how many

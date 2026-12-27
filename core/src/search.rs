@@ -189,6 +189,28 @@ pub fn artist_channel(name: &str) -> Option<String> {
     find(&v)
 }
 
+/// the album a song is really on (its browse id, MPREb_...), as YouTube Music's own player
+/// says under the song's name. A search by the album's name can't tell it from a single or
+/// another artist's album called the same
+pub fn album_of_song(id: &str) -> Option<String> {
+    if !valid_id(id) {
+        return None;
+    }
+    let v = api("next", json!({"videoId": id})).ok()?;
+    album_in_next(&v, id)
+}
+
+fn album_in_next(v: &Value, id: &str) -> Option<String> {
+    let mut rows = Vec::new();
+    find_key(v, "playlistPanelVideoRenderer", &mut rows);
+    let row = rows.iter().find(|r| r["videoId"].as_str() == Some(id))?;
+    row["longBylineText"]["runs"].as_array()?.iter().find_map(|r| {
+        let b = &r["navigationEndpoint"]["browseEndpoint"];
+        let album = b["browseEndpointContextSupportedConfigs"]["browseEndpointContextMusicConfig"]["pageType"].as_str() == Some("MUSIC_PAGE_TYPE_ALBUM");
+        b["browseId"].as_str().filter(|i| album && i.starts_with("MPREb")).map(str::to_string)
+    })
+}
+
 /// an album (its browse id, MPREb_...): title, and its songs with artist, year, cover, numbers
 pub fn album(browse: &str) -> Result<(String, Vec<Track>), String> {
     if !browse.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
@@ -379,5 +401,26 @@ mod tests {
         assert_eq!(seconds("4:54"), Some(294.0));
         assert_eq!(seconds("1:02:03"), Some(3723.0));
         assert_eq!(seconds("Aphex Twin"), None);
+    }
+}
+
+#[cfg(test)]
+mod album_of {
+    use serde_json::json;
+
+    #[test]
+    fn the_songs_own_album_is_read_from_its_byline() {
+        let album = |id: &str| json!({"text": "A Night At The Opera", "navigationEndpoint": {"browseEndpoint": {"browseId": id,
+            "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {"pageType": "MUSIC_PAGE_TYPE_ALBUM"}}}}});
+        let artist = json!({"text": "Queen", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCabc",
+            "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {"pageType": "MUSIC_PAGE_TYPE_ARTIST"}}}}});
+        let v = json!({"contents": [
+            {"playlistPanelVideoRenderer": {"videoId": "otherSong01", "longBylineText": {"runs": [artist.clone(), album("MPREb_other")]}}},
+            {"playlistPanelVideoRenderer": {"videoId": "BSTsnWoslP4", "longBylineText": {"runs": [artist.clone(), {"text": " • "}, album("MPREb_eEpQf8QskKl"), {"text": "1975"}]}}},
+            {"playlistPanelVideoRenderer": {"videoId": "aVideoNoAlb", "longBylineText": {"runs": [artist]}}},
+        ]});
+        assert_eq!(super::album_in_next(&v, "BSTsnWoslP4").as_deref(), Some("MPREb_eEpQf8QskKl"));
+        assert_eq!(super::album_in_next(&v, "aVideoNoAlb"), None);
+        assert_eq!(super::album_in_next(&v, "notThere000"), None);
     }
 }

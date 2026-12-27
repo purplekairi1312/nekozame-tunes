@@ -20,9 +20,21 @@ final class Hifi {
     static AudioTrack track;
     static PowerManager.WakeLock wake;
     static int channels;
+    // what the track was made with, whether it's playing and at what speed, and the frames
+    // written to it: to make it again when Android takes it away
+    static Context context;
+    static int rate;
+    static boolean playing;
+    static float speed = 1f;
+    static long wrote, before;
 
-    static synchronized boolean open(Context c, int rate, int ch) {
+    static synchronized boolean open(Context c, int r, int ch) {
         close();
+        context = c; rate = r; wrote = 0; before = 0; speed = 1f;
+        return make(c, r, ch);
+    }
+
+    static boolean make(Context c, int rate, int ch) {
         try {
             int mask = ch == 1 ? AudioFormat.CHANNEL_OUT_MONO
                 : ch == 6 ? AudioFormat.CHANNEL_OUT_5POINT1
@@ -51,11 +63,35 @@ final class Hifi {
     static int write(float[] data, int n) {
         AudioTrack t = track;
         if (t == null) return -1;
+        int w = put(t, data, n);
+        // Android took the track away (the sound went to another output, a notification's
+        // sound on some phones): made again, the song goes on
+        if (w < 0 && t == track && again()) w = put(track, data, n);
+        if (w > 0 && channels > 0) wrote += w / channels;
+        return w;
+    }
+
+    static int put(AudioTrack t, float[] data, int n) {
+        if (t == null) return -1;
         try {
             return t.write(data, 0, n, AudioTrack.WRITE_BLOCKING);
         } catch (Throwable e) {
             return -1;
         }
+    }
+
+    /** the track made again as it was; what was written counts as played (head() goes on) */
+    static synchronized boolean again() {
+        if (track == null || context == null) return false;
+        try { track.release(); } catch (Throwable e) { }
+        track = null;
+        if (!make(context, rate, channels)) { track = null; return false; }
+        before = wrote;
+        try {
+            if (speed != 1f) speed(speed);
+            if (playing) track.play();
+        } catch (Throwable e) { }
+        return true;
     }
 
     static synchronized void start(Context c) {
@@ -66,11 +102,13 @@ final class Hifi {
                 wake.setReferenceCounted(false);
             }
             wake.acquire();
+            playing = true;
             track.play();
         } catch (Throwable e) { }
     }
 
     static synchronized void pause() {
+        playing = false;
         try {
             if (track != null) track.pause();
             if (wake != null) wake.release();
@@ -78,6 +116,7 @@ final class Hifi {
     }
 
     static synchronized void flush() {
+        wrote = 0; before = 0;
         try { if (track != null) track.flush(); } catch (Throwable e) { }
     }
 
@@ -85,10 +124,11 @@ final class Hifi {
     static long head() {
         AudioTrack t = track;
         if (t == null) return 0;
-        try { return t.getPlaybackHeadPosition() & 0xFFFFFFFFL; } catch (Throwable e) { return 0; }
+        try { return before + (t.getPlaybackHeadPosition() & 0xFFFFFFFFL); } catch (Throwable e) { return before; }
     }
 
     static synchronized void close() {
+        playing = false;
         try {
             if (track != null) {
                 AudioTrack t = track;
@@ -102,6 +142,7 @@ final class Hifi {
     }
 
     static synchronized void speed(float s) {
+        speed = s;
         if (track == null || Build.VERSION.SDK_INT < 23) return;
         try { track.setPlaybackParams(new PlaybackParams().setSpeed(s).setPitch(1f).setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_DEFAULT)); } catch (Throwable e) { }
     }

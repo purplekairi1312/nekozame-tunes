@@ -12,8 +12,8 @@ android {
         applicationId = "org.nekozame.tunes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.0.0-beta.16"
+        versionCode = 20
+        versionName = "1.0.0-beta.17"
     }
 
     compileOptions {

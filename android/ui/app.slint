@@ -8,7 +8,7 @@ import { App, Row, Feature, Shelf, ChipItem, Face, TasteItem, Choice, MenuItem, 
 import { Sym, Spine } from "widgets.slint";
 import { MiniPlayer, PlayerSheet } from "player.slint";
 import { Room, HomePage, SearchPage, LibraryPage, RadioPage, SettingsPage, ListPage, ArtistPage } from "pages.slint";
-import { MenuSheet, PlaylistPicker, SleepSheet, SpeedSheet, LyricsSheet, EqPage, HeadphonesPage, ScrobbleForm, SpacePage, TagsPage, AiPage, StoragePage, FoldersPage, ThemesPage, SkinsPage, PresetsPage, StatsPage, RewindPage, HiddenPage, PasteDialog, ServerForm, SetupPage, LoginAsk, TastesPage, AddForm } from "sheets.slint";
+import { MenuSheet, PlaylistPicker, SleepSheet, SpeedSheet, LyricsSheet, EqPage, EqValueDialog, HeadphonesPage, ScrobbleForm, SpacePage, TagsPage, AiPage, StoragePage, FoldersPage, ThemesPage, SkinsPage, PresetsPage, StatsPage, RewindPage, HiddenPage, PasteDialog, ServerForm, SetupPage, LoginAsk, TastesPage, AddForm } from "sheets.slint";
 
 export { Theme, App, PresetItem, StatLine, Row, Feature, Shelf, ChipItem, Face, TasteItem, Choice, MenuItem, EqBand, SkinItem }
 
@@ -302,6 +302,7 @@ export component AppWindow inherits Window {
     if App.hidden-open: HiddenPage { }
     if App.rewind-open: RewindPage { }
     if App.eq-open: EqPage { }
+    if App.eq-open && App.eq-ask >= 0: EqValueDialog { }
     if App.headphones-open: HeadphonesPage { }
     if App.space-open: SpacePage { }
     if App.tags-open: TagsPage { }

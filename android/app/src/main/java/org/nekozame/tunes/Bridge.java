@@ -37,7 +37,28 @@ public final class Bridge {
     // sound itself (Hifi), and says here what the lock screen and the notification need
     static volatile boolean engine, enginePlaying, engineLoading;
     static volatile long enginePos, engineDur, engineSeek;
-    static final int ENGINE_TOGGLE = 15, ENGINE_PAUSE = 16, ENGINE_SEEK = 17;
+    static final int ENGINE_TOGGLE = 15, ENGINE_PAUSE = 16, ENGINE_SEEK = 17, ENGINE_RESUME = 21;
+    /**
+     * Which song was asked for last: each play (and stop) counts one up. What was posted for an
+     * older one is dropped when its turn comes, and so is what an older song's player says
+     * (ended, failed): a song that had already given way could otherwise skip the new one, or
+     * start beside it.
+     */
+    static volatile int asked;
+    /** paused while another app has the sound for a moment (Settings, Sound) */
+    static volatile boolean pauseForOthers = true;
+
+    /** a player's own news (ended, failed, the next came on), only from the song asked for last */
+    static void playerEvent(int gen, int code) {
+        if (gen == asked) events.add(code);
+    }
+
+    /** a new song asked for: the one before's news, not heard yet, is no news any more */
+    static void forgetPlayerEvents() {
+        events.removeIf(e -> e == ENDED || e == FAILED || e == ADVANCED);
+    }
+
+    public static void setPauseForOthers(boolean on) { pauseForOthers = on; }
     static final int OPENED = 18;
     /** Android let the app write a music file (asked for with askWrite), or didn't */
     static final int WRITE_OK = 19, WRITE_NO = 20;
@@ -155,8 +176,12 @@ public final class Bridge {
     }
 
     public static void play(String u, String t, String ar, String al, boolean l) {
+        final int g = ++asked;
         engine = false;
+        forgetPlayerEvents();
         main.post(() -> {
+            if (g != asked) return;
+            engine = false;
             url = u; title = t; artist = ar; album = al; live = l; art = null;
             if (service != null) {
                 service.load();
@@ -169,8 +194,12 @@ public final class Bridge {
 
     /** the engine plays this (Rust has its sound): the service only shows it and keeps going */
     public static void playEngine(String t, String ar, String al, boolean l) {
+        final int g = ++asked;
         engine = true; enginePlaying = false; engineLoading = true; enginePos = 0; engineDur = 0;
+        forgetPlayerEvents();
         main.post(() -> {
+            if (g != asked) return;
+            engine = true;
             url = "engine"; title = t; artist = ar; album = al; live = l; art = null;
             if (service != null) {
                 service.load();
@@ -457,8 +486,11 @@ public final class Bridge {
     }
 
     public static void stop() {
+        final int g = ++asked;
         engine = false;
+        forgetPlayerEvents();
         main.post(() -> {
+            if (g != asked) return;
             url = null;
             if (service != null) service.stopAll();
         });

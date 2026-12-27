@@ -1,0 +1,8 @@
+- Downloaded Opus songs no longer say "Couldn't play it" and skip a second in: the app's own engine plays Opus now, with the equalizer and the rest of its sound
+- Two songs no longer play at once after choosing or skipping one on a bad connection
+- The music pauses while another app plays something for a moment and goes on after (Settings, Player, "Pause for other apps' sound")
+- Winamp skins: the buttons answer to a touch beside them, and the Visualizer tab stays on with the battery saver
+- Equalizer: the bands keep their place, a double tap puts a band back at 0 dB, a tap on its number lets you type it
+- Downloads can be deleted: one song from its menu, all of them in Settings, Storage
+- "Go to album" opens the album the song is on, not a single of the same name
+- A song that stops (a notification's sound, the connection gone) is paused where it was and Play goes on from there, instead of "Couldn't play it" and the next song

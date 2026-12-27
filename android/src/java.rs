@@ -64,6 +64,10 @@ pub fn handles() -> Option<(JavaVM, GlobalRef)> {
 /// play this address (a stream or a file), with what the lock screen shows: the app's own
 /// engine when it's on and the song is one it can read, Android's player otherwise
 pub fn play(url: &str, title: &str, artist: &str, album: &str, live: bool) {
+    // (one asking at a time, each with its number: see ASKED)
+    let mut asked = ASKED.lock().unwrap();
+    *asked += 1;
+    let n = *asked;
     if crate::engine::could(url, live) {
         with(|env, c, _| {
             let args = [env.new_string(title)?, env.new_string(artist)?, env.new_string(album)?];
@@ -75,11 +79,30 @@ pub fn play(url: &str, title: &str, artist: &str, album: &str, live: bool) {
             )?;
             Ok(())
         });
-        crate::engine::play(crate::engine::Meta { url: url.into(), title: title.into(), artist: artist.into(), album: album.into(), live });
+        crate::engine::play(crate::engine::Meta { url: url.into(), title: title.into(), artist: artist.into(), album: album.into(), live }, n);
         return;
     }
     crate::engine::quiet();
     play_android(url, title, artist, album, live);
+}
+
+/// Which song was asked for last: each `play` and `stop` counts one up, under this lock. The
+/// engine opens a song on a thread of its own and hands it to Android's player when it can't
+/// read it; by then another song may have been asked for (slowly, with the network gone), and
+/// the old one would start beside the new. So that hand-over is only made for the asking it
+/// belongs to, under the same lock.
+static ASKED: Mutex<u64> = Mutex::new(0);
+
+/// the engine couldn't read asking `n`'s song: Android's player takes it, when it is still the
+/// song asked for (false: it isn't, nothing done)
+pub fn hand_over(n: u64, url: &str, title: &str, artist: &str, album: &str, live: bool) -> bool {
+    let asked = ASKED.lock().unwrap();
+    if *asked != n {
+        return false;
+    }
+    crate::engine::let_go();
+    play_android(url, title, artist, album, live);
+    true
 }
 
 /// Android's own player (MediaPlayer) plays this
@@ -108,6 +131,8 @@ pub fn toggle() {
 }
 
 pub fn stop() {
+    let mut asked = ASKED.lock().unwrap();
+    *asked += 1;
     crate::engine::stop();
     call("stop");
 }
@@ -207,6 +232,10 @@ pub fn poll() -> Option<Event> {
         }
         16 => {
             crate::engine::pause();
+            None
+        }
+        21 => {
+            crate::engine::resume();
             None
         }
         17 => {
@@ -450,6 +479,11 @@ pub fn set_crossfade(ms: i32) {
 pub fn set_balance(b: f32) {
     crate::engine::set_balance(b);
     with(|env, c, _| env.call_static_method(c, "setBalance", "(F)V", &[JValue::Float(b)]).map(|_| ()));
+}
+
+/// pause while another app has the sound for a moment, or play on over it
+pub fn set_pause_for_others(on: bool) {
+    with(|env, c, _| env.call_static_method(c, "setPauseForOthers", "(Z)V", &[JValue::Bool(on as u8)]).map(|_| ()));
 }
 
 /// the phone's music volume, 0 to 1

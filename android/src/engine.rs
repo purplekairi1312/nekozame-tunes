@@ -5,8 +5,8 @@
 //! sample), or fade into one another.
 //!
 //! What it plays: files, and what the proxy holds whole (YouTube Music's, Bandcamp's,
-//! SoundCloud's MP3s, your servers'). What it can't open (a station, a stretched song, a codec
-//! symphonia doesn't have) goes to Android's player as before: `java.rs` sends each call to
+//! SoundCloud's MP3s, your servers'), Opus too (opus.rs). What it can't open (a station, a
+//! stretched song, a codec it doesn't have) goes to Android's player as before: `java.rs` sends each call to
 //! whichever of the two has the song.
 //!
 //! The sound's way: each song's levelling gain, the two songs of a crossfade added, then the
@@ -100,13 +100,15 @@ pub struct Meta {
 }
 
 enum Cmd {
-    Play(Meta),
-    Opened(u64, Option<Box<Deck>>, Meta),
+    /// a song, and which asking it is (java.rs's ASKED)
+    Play(Meta, u64),
+    Opened(u64, Option<Box<Deck>>, Meta, u64),
     Preload(Meta, f32),
     NextReady(u64, Box<Deck>, Meta, f32),
     DropNext,
     Toggle,
     Pause,
+    Resume,
     Seek(f64),
     Stop,
 }
@@ -150,22 +152,50 @@ fn send(c: Cmd) {
     let _ = tx.as_ref().unwrap().send(c);
 }
 
-pub fn play(m: Meta) {
+/// the asking the engine's news is wanted for (0: none). Its thread may still be on the song
+/// before for a moment: what that one says then (it ended, it failed) is dropped, or it would
+/// be taken for the new song's and skip it
+static WANTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn want(n: u64) {
+    let mut e = EVENTS.lock().unwrap();
+    WANTED.store(n, Ordering::Relaxed);
+    e.clear();
+}
+
+/// the engine's news, from the song of asking `n`
+fn tell(n: u64, e: Event) {
+    let mut q = EVENTS.lock().unwrap();
+    if WANTED.load(Ordering::Relaxed) == n {
+        q.push_back(e);
+    }
+}
+
+/// Android's player takes the song over (java.rs's hand_over)
+pub fn let_go() {
+    ACTIVE.store(false, Ordering::Relaxed);
+    want(0);
+}
+
+pub fn play(m: Meta, n: u64) {
+    want(n);
     ACTIVE.store(true, Ordering::Relaxed);
     *STATE.lock().unwrap() = crate::java::State { position: 0.0, duration: 0.0, playing: false, loading: true };
     // (the song before's sound isn't this one's)
     SOUND_NOW.lock().unwrap().clear();
-    send(Cmd::Play(m));
+    send(Cmd::Play(m, n));
 }
 
 /// Android's player has the song now: the engine lets go of its own
 pub fn quiet() {
+    want(0);
     if ACTIVE.swap(false, Ordering::Relaxed) {
         send(Cmd::Stop);
     }
 }
 
 pub fn stop() {
+    want(0);
     ACTIVE.store(false, Ordering::Relaxed);
     if TX.lock().unwrap().is_some() {
         send(Cmd::Stop);
@@ -178,6 +208,11 @@ pub fn toggle() {
 
 pub fn pause() {
     send(Cmd::Pause);
+}
+
+/// on again after a pause that wasn't asked for (another app's sound is over)
+pub fn resume() {
+    send(Cmd::Resume);
 }
 
 pub fn seek(secs: f64) {
@@ -334,7 +369,7 @@ impl Deck {
         let probed = symphonia::default::get_probe().format(&Hint::new(), mss, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default()).ok()?;
         let format = probed.format;
         let track = format.default_track()?.clone();
-        let decoder = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).ok()?;
+        let decoder = crate::opus::codecs().make(&track.codec_params, &DecoderOptions::default()).ok()?;
         let rate = track.codec_params.sample_rate?;
         let p = &track.codec_params;
         use symphonia::core::codecs as c;
@@ -831,6 +866,8 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
     let mut next: Option<(Box<Deck>, Meta, f32)> = None;
     let mut chain = Chain::new();
     let mut token = 0u64;
+    // which asking the song on is (see WANTED)
+    let mut asking = 0u64;
     let mut playing = false;
     let mut loading = false;
     // frames written since the track was opened or emptied; the song's place when none were
@@ -850,8 +887,9 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
     loop {
         let cmd = if playing && cur.is_some() && !ending { rx.try_recv().ok() } else { rx.recv_timeout(Duration::from_millis(if playing { 20 } else { 200 })).ok() };
         match cmd {
-            Some(Cmd::Play(m)) => {
+            Some(Cmd::Play(m, n)) => {
                 token += 1;
+                asking = n;
                 out.call("hifiPause");
                 out.call("hifiFlush");
                 (cur, next, coming, fading, ending) = (None, None, None, None, false);
@@ -860,10 +898,10 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
                 let (tx, t) = (tx.clone(), token);
                 std::thread::spawn(move || {
                     let deck = Deck::open(&m.url).map(Box::new);
-                    let _ = tx.send(Cmd::Opened(t, deck, m));
+                    let _ = tx.send(Cmd::Opened(t, deck, m, n));
                 });
             }
-            Some(Cmd::Opened(t, deck, m)) if t == token => {
+            Some(Cmd::Opened(t, deck, m, n)) if t == token => {
                 loading = false;
                 match deck {
                     Some(mut d) if out.open(d.rate) => {
@@ -875,10 +913,10 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
                         out.speed(speed);
                         out.call("hifiStart");
                     }
-                    // not the engine's to play: Android's player takes it
+                    // not the engine's to play: Android's player takes it (when it's still
+                    // the song asked for)
                     _ => {
-                        ACTIVE.store(false, Ordering::Relaxed);
-                        crate::java::play_android(&m.url, &m.title, &m.artist, &m.album, m.live);
+                        crate::java::hand_over(n, &m.url, &m.title, &m.artist, &m.album, m.live);
                     }
                 }
             }
@@ -914,6 +952,12 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
                 }
             }
             Some(Cmd::Toggle) | Some(Cmd::Pause) => {}
+            Some(Cmd::Resume) => {
+                if cur.is_some() && !playing {
+                    playing = true;
+                    out.call("hifiStart");
+                }
+            }
             Some(Cmd::Seek(secs)) => {
                 if let Some(d) = cur.as_mut() {
                     // (a crossfade or a song to come let go: this song again, from there)
@@ -1005,7 +1049,7 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
                 block.extend(chain.rest());
             }
             if !block.is_empty() && !out.write(&block) {
-                EVENTS.lock().unwrap().push_back(Event::Failed);
+                tell(asking, Event::Failed);
                 playing = false;
                 cur = None;
                 continue;
@@ -1039,7 +1083,7 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
             duration = *d;
             out.song(m);
             coming = None;
-            EVENTS.lock().unwrap().push_back(Event::Advanced);
+            tell(asking, Event::Advanced);
         }
         // the last frame was heard
         if ending && head + 64 >= written {
@@ -1054,13 +1098,13 @@ fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
                     out.speed(speed);
                     out.call("hifiStart");
                     out.song(&m);
-                    EVENTS.lock().unwrap().push_back(Event::Advanced);
+                    tell(asking, Event::Advanced);
                 }
                 _ => {
                     playing = false;
                     cur = None;
                     out.call("hifiPause");
-                    EVENTS.lock().unwrap().push_back(Event::Ended);
+                    tell(asking, Event::Ended);
                 }
             }
         }

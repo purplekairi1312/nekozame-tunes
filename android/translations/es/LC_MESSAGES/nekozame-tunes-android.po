@@ -977,3 +977,18 @@ msgstr "Canciones destacadas"
 
 msgid "MusicBrainz users tagged the artist as AI-generated"
 msgstr "Usuarios de MusicBrainz han etiquetado al artista como generado por IA"
+
+msgid "Pause for other apps' sound"
+msgstr "Pausar con el sonido de otras apps"
+
+msgid "When another app plays something for a moment (a video, a voice message, a game), the music pauses and goes on after. Off: the music plays on over it. Another music app always pauses this one, and a call always does."
+msgstr "Cuando otra app reproduce algo un momento (un vídeo, un mensaje de voz, un juego), la música se pausa y sigue después. Desactivado: la música sigue sonando por encima. Otra app de música siempre pausa esta, y una llamada también."
+
+msgid "Delete"
+msgstr "Borrar"
+
+msgid "Delete them all"
+msgstr "Borrarlas todas"
+
+msgid "Set"
+msgstr "Poner"

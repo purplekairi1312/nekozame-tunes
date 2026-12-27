@@ -13,6 +13,7 @@ mod java;
 mod media;
 mod milk;
 mod motion;
+mod opus;
 mod pages;
 mod proxy;
 mod skin;

@@ -39,7 +39,7 @@ impl Song {
         let probed = symphonia::default::get_probe().format(&Hint::new(), mss, &FormatOptions::default(), &MetadataOptions::default()).ok()?;
         let format = probed.format;
         let track = format.default_track()?.clone();
-        let decoder = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).ok()?;
+        let decoder = crate::opus::codecs().make(&track.codec_params, &DecoderOptions::default()).ok()?;
         Some(Song { format, decoder, track: track.id, rate: track.codec_params.sample_rate.unwrap_or(44100), buf: None, sides: [Vec::new(), Vec::new()], base: 0, ended: false, frames: track.codec_params.n_frames.filter(|f| *f > 0), behind: 0 })
     }
 

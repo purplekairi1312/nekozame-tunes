@@ -73,7 +73,14 @@ fn apply(ui: &AppWindow) {
             // (the background's own animation off stops the picture's moving, not the
             // visualizer: that has a switch of its own)
             let still = STILL.with(|s| s.get());
-            if !VISIBLE.load(Ordering::Relaxed) || SAVER.with(|s| s.get()) {
+            // (a Winamp skin's Visualizer tab was opened by hand: the battery saver stops what
+            // moves by itself behind the pages, not what was asked for by name)
+            let saver = SAVER.with(|s| s.get());
+            let asked = {
+                let app = ui.global::<App>();
+                app.get_skin_on() && app.get_skin_vis() && app.get_sheet_open()
+            };
+            if !VISIBLE.load(Ordering::Relaxed) || (saver && !asked) {
                 // nothing moves (the battery saver): no MilkDrop either, so the picture
                 // stays where it is
                 if VISIBLE.load(Ordering::Relaxed) && crate::water::MILK_MIX.with(|m| m.replace(0.0)) > 0.0 {
@@ -91,7 +98,7 @@ fn apply(ui: &AppWindow) {
             // (a Winamp skin's own visualizer, in its player: on with the song paused too, as
             // Winamp's is; it was asked for by name)
             let skins = app.get_skin_on() && app.get_skin_vis() && app.get_sheet_open();
-            let want = if app.get_active() && app.get_colours() != 3 && (skins || (MODE.with(|m| m.get()) == 1 && app.get_playing())) { 1.0 } else { 0.0 };
+            let want = if app.get_active() && app.get_colours() != 3 && (skins || (!saver && MODE.with(|m| m.get()) == 1 && app.get_playing())) { 1.0 } else { 0.0 };
             let was = crate::water::MILK_MIX.with(|m| m.get());
             let now = if want > was { (was + dt * 1.5).min(1.0) } else { (was - dt * 1.2).max(0.0) };
             crate::water::MILK_MIX.with(|m| m.set(now));

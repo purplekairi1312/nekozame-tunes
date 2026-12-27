@@ -104,6 +104,8 @@ export struct EqBand {
     label: string,
     // -1 to 1
     level: float,
+    // the same in dB, as it's written over the band
+    db: float,
 }
 
 export global App {
@@ -547,6 +549,8 @@ export global App {
     in property <[string]> storage-names;
     in property <[string]> storage-sizes;
     in property <[bool]> storage-clearable;
+    // every downloaded song deleted (asked twice on the page)
+    callback delete-downloads;
     callback open-storage;
     callback clear-storage(int);
     in property <string> now-album;
@@ -667,6 +671,9 @@ export global App {
     in property <float> bass;
     in property <float> virt;
     in property <bool> levelling;
+    // paused while another app has the sound for a moment (a video, a voice message)
+    in property <bool> pause-for-others: true;
+    callback set-pause-for-others(bool);
     // seconds; 0 gapless
     in property <int> crossfade;
     // how see-through the glass is, 0 to 1
@@ -674,6 +681,11 @@ export global App {
     callback set-transparency(float);
     callback set-eq-on(bool);
     callback set-eq-band(int, float);
+    // a band set to so many dB; and to what was typed for it ("-3", "+4,5 dB")
+    callback set-eq-db(int, float);
+    callback set-eq-typed(int, string);
+    // the band whose level is being typed (none: -1)
+    in-out property <int> eq-ask: -1;
     callback set-eq-preset(int);
     callback set-bass(float);
     // Android's accessibility settings, for its mono sound

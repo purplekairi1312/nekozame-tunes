@@ -25,6 +25,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 lofty = "0.25.5"
 symphonia = { version = "0.5", default-features = false, features = ["isomp4", "mkv", "aac", "mp3", "flac", "ogg", "vorbis", "wav", "pcm"] }
 ogg = "0.9"
+# Opus for the engine (symphonia has none): pure Rust
+opus-decoder = "0.1"
 flate2 = "1"
 tar = "0.4"
 zip = { version = "2", default-features = false, features = ["deflate"] }

@@ -1707,6 +1707,8 @@ export component FoldersPage inherits Rectangle {
 export component StoragePage inherits Rectangle {
     background: Theme.sheet;
     property <bool> about;
+    // deleting the downloads: asked once more first
+    property <bool> sure;
     TouchArea { }
     VerticalLayout {
         padding-top: App.inset-top;
@@ -1781,11 +1783,36 @@ export component StoragePage inherits Rectangle {
                 color: Theme.ink2;
                 vertical-alignment: center;
             }
-            if App.storage-clearable[i]: VerticalLayout {
+            if App.storage-clearable[i] && i != 0: VerticalLayout {
                 alignment: center;
                 Nudge {
                     text: @tr("Clear");
                     tapped => { App.clear-storage(i); }
+                }
+            }
+            // (the downloads: the songs themselves, not something fetched again by itself)
+            if App.storage-clearable[i] && i == 0 && !root.sure: VerticalLayout {
+                alignment: center;
+                Nudge {
+                    text: @tr("Delete");
+                    tapped => { root.sure = true; }
+                }
+            }
+            if App.storage-clearable[i] && i == 0 && root.sure: VerticalLayout {
+                alignment: center;
+                Nudge {
+                    text: @tr("Cancel");
+                    tapped => { root.sure = false; }
+                }
+            }
+            if App.storage-clearable[i] && i == 0 && root.sure: VerticalLayout {
+                alignment: center;
+                Nudge {
+                    text: @tr("Delete them all");
+                    tapped => {
+                        root.sure = false;
+                        App.delete-downloads();
+                    }
                 }
             }
         }
@@ -2252,24 +2279,45 @@ export component EqPage inherits Rectangle {
                 }
             }
         }
-        // the bands: a slider each, standing up
-        HorizontalLayout {
+        // the bands: a slider each, standing up. Every band as wide as the others whatever its
+        // number says (a wide "+12" pushed its neighbours aside)
+        bands := Rectangle {
             vertical-stretch: 0;
             height: 320px;
-            padding: Theme.s4;
-            spacing: Theme.s2;
             opacity: App.eq-on ? 1 : 0.45;
-            for b[i] in App.eq-bands: VerticalLayout {
-                spacing: Theme.s2;
-                Text {
-                    text: (b.level >= 0 ? "+" : "") + round(b.level * 15) + " dB";
-                    font-size: 11px;
-                    color: Theme.ink2;
-                    horizontal-alignment: center;
+            property <length> band-w: (self.width - 2 * Theme.s3) / max(1, App.eq-bands.length);
+            for b[i] in App.eq-bands: Rectangle {
+                x: Theme.s3 + i * bands.band-w;
+                y: Theme.s3;
+                width: bands.band-w;
+                height: parent.height - 2 * Theme.s3;
+                // the number: tapped, it's typed
+                Rectangle {
+                    y: 0;
+                    height: 28px;
+                    Text {
+                        text: (b.db > 0 ? "+" : "") + round(b.db * 10) / 10;
+                        font-size: 11px;
+                        color: Theme.ink2;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        overflow: clip;
+                    }
+                    TouchArea {
+                        enabled: App.eq-on;
+                        clicked => { App.eq-ask = i; }
+                    }
                 }
                 Rectangle {
-                    vertical-stretch: 1;
-                    property <float> shown: ta.pressed ? clamp(1 - ta.mouse-y / self.height, 0, 1) * 2 - 1 : b.level;
+                    y: 28px;
+                    height: parent.height - 28px - 24px;
+                    // where the finger has it, -1 to 1; the middle holds on to it a little (a
+                    // thumb covers the place, and 0 was hard to find again). A tap twice on a
+                    // band puts it back at 0 (the app tells the two taps: app.rs, SetEqBand)
+                    pure function at(y: length) -> float {
+                        abs(y / self.height - 0.5) < 0.03 ? 0 : clamp(1 - y / self.height, 0, 1) * 2 - 1
+                    }
+                    property <float> shown: ta.pressed ? self.at(ta.mouse-y) : b.level;
                     Rectangle {
                         width: 4px;
                         border-radius: 2px;
@@ -2282,7 +2330,7 @@ export component EqPage inherits Rectangle {
                         background: Theme.accent;
                     }
                     Rectangle {
-                        width: 28px;
+                        width: min(28px, parent.width);
                         height: 2px;
                         y: parent.height / 2;
                         background: Theme.ink.with-alpha(0.25);
@@ -2300,17 +2348,21 @@ export component EqPage inherits Rectangle {
                         enabled: App.eq-on;
                         pointer-event(e) => {
                             if e.kind == PointerEventKind.up {
-                                App.set-eq-band(i, clamp(1 - self.mouse-y / self.height, 0, 1) * 2 - 1);
+                                App.set-eq-band(i, parent.at(self.mouse-y));
                             }
                         }
                     }
                 }
                 Text {
+                    y: parent.height - 20px;
+                    height: 20px;
                     text: b.label;
                     font-size: 11px;
                     font-weight: 700;
                     color: Theme.ink;
                     horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: clip;
                 }
             }
         }
@@ -2325,6 +2377,7 @@ export component EqPage inherits Rectangle {
                 color: Theme.ink;
             }
             Slider {
+                notch: true;
                 value: (App.eq-preamp + 1) / 2;
                 changed-to(v) => { App.set-eq-preamp(v * 2 - 1); }
             }
@@ -2406,6 +2459,43 @@ component Dialog inherits Rectangle {
                 color: Theme.ink1;
             }
             @children
+        }
+    }
+}
+
+// an equalizer band's level, typed
+export component EqValueDialog inherits Dialog {
+    title: App.eq-ask >= 0 && App.eq-ask < App.eq-bands.length ? App.eq-bands[App.eq-ask].label + " Hz" : "";
+    value := Field {
+        placeholder: "dB";
+        accepted(t) => {
+            App.set-eq-typed(App.eq-ask, t);
+            App.eq-ask = -1;
+        }
+    }
+    init => { value.take-focus(); }
+    HorizontalLayout {
+        spacing: Theme.s2;
+        alignment: end;
+        Pill {
+            text: @tr("Cancel");
+            clicked => { App.eq-ask = -1; }
+        }
+        Pill {
+            text: "0 dB";
+            clicked => {
+                App.set-eq-db(App.eq-ask, 0);
+                App.eq-ask = -1;
+            }
+        }
+        Pill {
+            text: @tr("Set");
+            primary: true;
+            enabled: value.text != "";
+            clicked => {
+                App.set-eq-typed(App.eq-ask, value.text);
+                App.eq-ask = -1;
+            }
         }
     }
 }

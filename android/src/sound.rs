@@ -64,3 +64,21 @@ pub fn label(hz: i32) -> String {
         hz.to_string()
     }
 }
+
+/// a level as someone types it: "3", "-4.5", "+2,5 dB"
+pub fn typed_db(text: &str) -> Option<f32> {
+    let t = text.trim().to_lowercase().replace("db", "").replace(',', ".").replace('\u{2212}', "-");
+    let t = t.trim().trim_start_matches('+');
+    t.parse::<f32>().ok().filter(|v| v.is_finite())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn typed() {
+        assert_eq!(super::typed_db(" +2,5 dB"), Some(2.5));
+        assert_eq!(super::typed_db("-3"), Some(-3.0));
+        assert_eq!(super::typed_db("\u{2212}3"), Some(-3.0));
+        assert_eq!(super::typed_db("loud"), None);
+    }
+}
