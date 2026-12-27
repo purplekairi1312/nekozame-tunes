@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 env:
-  REPO: https://purplekairi1312.github.io/fdroid/repo
+  REPO: https://git.softnoise.space/fdroid/site/repo
   CERT: 0986cfcd0b4102d618c101de8beb6bca351441aadb3f807dcb1d67b83d6c248d
 
 jobs:
@@ -32,7 +32,8 @@ jobs:
           done
           test -s "$apk"
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
-          cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          # (the first signer's certificate, however this apksigner words its line)
+          cert=$("$apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256 digest' | head -n 1 | grep -oE '[0-9a-f]{64}')
           test "$cert" = "$CERT"
           echo "apk=$apk" >> "$GITHUB_ENV"
           echo "notes=android/fastlane/metadata/android/en-US/changelogs/$code.txt" >> "$GITHUB_ENV"

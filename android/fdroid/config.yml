@@ -1,6 +1,9 @@
 # nekozame's own F-Droid repo (auto-release.sh makes it with fdroidserver). No secrets here:
 # the key's password comes from the environment.
-repo_url: https://purplekairi1312.github.io/fdroid/repo
+repo_url: https://git.softnoise.space/fdroid/site/repo
+# (GitHub's copy of it, where it was first: phones that added that address go on working)
+mirrors:
+  - https://purplekairi1312.github.io/fdroid/repo
 repo_name: nekozame
 repo_description: nekozame's apps, built from their source and signed by purplekairi1312.
 repo_icon: repo-icon.png

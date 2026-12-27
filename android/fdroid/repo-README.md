@@ -5,7 +5,7 @@
 In the F-Droid app: Settings → Repositories → +, and add
 
 ```
-https://purplekairi1312.github.io/fdroid/repo
+https://git.softnoise.space/fdroid/site/repo
 ```
 
 This repo is made by a script (`android/auto-release.sh` in nekozame-tunes) each time a version is tagged, so there's nothing to edit here.

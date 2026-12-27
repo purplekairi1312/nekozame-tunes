@@ -2,8 +2,9 @@
 # Releases that make themselves, on the machine that holds the signing key (timers run this).
 #
 #   auto-release.sh tags     a tag android-v* that isn't published yet: built, signed, checked
-#                            and put in the F-Droid repo. GitHub then attaches that APK to the
-#                            tag's release (.github/workflows/android-release.yml)
+#                            and put in the F-Droid repo. The GitHub mirror then attaches that
+#                            APK to the tag's release (.github/workflows/android-release.yml),
+#                            and git.softnoise.space shows it from there
 #   auto-release.sh update   the crates the app is built from, brought up to date (cargo update,
 #                            inside what the Cargo.toml files allow). When any changed, the tests
 #                            pass, it builds and it starts in an emulator (smoke-test.sh): the
@@ -103,6 +104,9 @@ publish() {
     [ "android-v$n" = "$1" ] || die "$1 says version $n in build.gradle.kts: not published"
     say "$1: building"
     build
+    # (the F-Droid repo's own files as they are now, not as the tag had them: its address and
+    # its page aren't a version's)
+    git -C "$SRC" checkout -q "origin/$BRANCH" -- android/fdroid
     mkdir -p "$FD/repo" "$FD/metadata"
     cp "$SRC/android/app/build/outputs/apk/release/app-release.apk" "$FD/repo/${PKG}_$c.apk"
     # its page in F-Droid: the store texts and pictures (fastlane's names, as F-Droid's own)

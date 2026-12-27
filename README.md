@@ -1,93 +1,118 @@
-<div align="center">
-
-<img src="android/fastlane/metadata/android/en-US/images/icon.png" width="128" alt="">
+<p align="center"><img src="android/fastlane/metadata/android/en-US/images/icon.png" width="128" alt="nekozame Tunes' icon"></p>
 
 # nekozame Tunes
 
-A music player for Android, written in Rust: streaming and your own files in one place, with no ads and no tracking.
-
-**Beta.** It works day to day on the phone it's made on, and a lot of it is new: expect rough edges, and please say what you find.
-
-[Get it](#get-it) · [What it does](#what-it-does) · [Build it](#build-it) · [Credits](#credits)
-
+<p align="center">
 <img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="19%" alt="The player">
-<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="19%" alt="A Winamp skin, its equalizer and MilkDrop">
+<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="19%" alt="A Winamp skin with its equalizer and MilkDrop">
 <img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="19%" alt="Home">
 <img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="19%" alt="Search">
-<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="19%" alt="An artist's page">
+<img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="19%" alt="An artist page">
+</p>
 
-</div>
+*The player, a Winamp skin, Home, Search and an artist page.*
 
-## Get it
+A music player for Android, written in Rust. It plays streaming services and local files in one app, with no ads and no tracking.
 
-- **F-Droid, with updates**: in the F-Droid app, Settings → Repositories → +, and add `https://purplekairi1312.github.io/fdroid/repo`. Then search for nekozame Tunes
-- **Obtainium**: add `https://github.com/purplekairi1312/nekozame-tunes` and it follows the releases
-- **The APK**: from the [releases](https://github.com/purplekairi1312/nekozame-tunes/releases), for phones and tablets with a 64-bit ARM processor (nearly all of them)
+It's a beta, so expect bugs.
 
-All three are the same build, signed with the same key (SHA-256 `09:86:CF:CD:0B:41:02:D6:18:C1:01:DE:8B:EB:6B:CA:35:14:41:AA:DB:3F:80:7D:CB:1D:67:B8:3D:6C:24:8D`). Android 8 or newer.
+## Features
 
-The source lives on [git.softnoise.space](https://git.softnoise.space/nekozame-tunes/). [GitHub](https://github.com/purplekairi1312/nekozame-tunes) has a mirror of it. Both have the releases.
+### Sources
 
-## What it does
+- YouTube Music and YouTube, with or without an account
+- Local files, by folder
+- Subsonic and Jellyfin servers
+- Bandcamp, with the account's purchases
+- SoundCloud
+- Internet radio and podcasts
 
-**Where the music comes from** (you pick which)
+### Player
 
-- YouTube Music and YouTube, with or without your account
-- Music files on the phone and its SD card, by folder
-- Your own Subsonic (Navidrome...) or Jellyfin server
-- Bandcamp and SoundCloud, and your Bandcamp purchases
-- Internet radio (SomaFM, KEXP, radio-browser.info) and podcasts
-
-**Listening**
-
-- Home made from the artists you pick and what you play, with [MusicBrainz](https://musicbrainz.org) and [ListenBrainz](https://listenbrainz.org) data; logged in, YouTube Music's own picks for your account after them, if you want them
-- Artist and album pages, a library with filters, search as you type, in one source or in all of them at once
-- A full player: the song's waveform as the seek bar, synced lyrics, the queue, a sleep timer, speed
-- Each song says where it comes from and what its sound really is (FLAC 24/192, AAC 128k)
+- Home from the artists you pick and what you play, with [MusicBrainz](https://musicbrainz.org) and [ListenBrainz](https://listenbrainz.org) data
+- Artist and album pages
+- Library with filters
+- Search as you type, in one source or in all of them
+- Waveform seek bar
+- Synced lyrics from [lrclib.net](https://lrclib.net)
+- Queue, sleep timer and playback speed
+- Source and audio format on each song (FLAC 24/192, AAC 128k)
 - Scrobbling to ListenBrainz, Libre.fm and Last.fm
-- Downloads with tags and covers; a file's details set right from MusicBrainz, in the app only or written into the file
+- Downloads with tags and covers
+- Tag editor with MusicBrainz lookup
+- AI music filter for search results
+- Home screen widget
 
-**Sound**
+### Sound
 
-- Its own engine: 32-bit float at the song's own sample rate, exact gapless, crossfade, a 10-band equalizer, mono and balance
-- Headphone correction with [AutoEq](https://github.com/jaakkopasanen/AutoEq)'s settings for your model
-- Surround on headphones, and 5.1 when a 5.1 output is connected
-- Reverb: the PlayStation's own (its documented formula and presets), or places like a cave or a stone corridor, with a console's sample rate and filters around it
-- Paulstretch: a song slowed to many times its length without changing its pitch
+- Own audio engine: 32-bit float at the song's sample rate
+- Gapless playback and crossfade
+- 10-band equalizer, mono and balance
+- Loudness normalization
+- Headphone correction with [AutoEq](https://github.com/jaakkopasanen/AutoEq) profiles
+- Headphone surround, and 5.1 on a 5.1 output
+- Reverb: the PlayStation's, with its presets, and rooms
+- Paulstretch
 
-**Look**
+### Look
 
-- Glass pages over a picture of a street at night, drawn by hand, or over a picture of your own
-- MilkDrop as a visualizer, with ten thousand presets and a setting that reduces flashing
-- Classic Winamp skins that recolour the whole app
-- Color themes of your own: keep the colours on the screen (a Winamp skin's too) and tune them
-- The picture can move with the phone's tilt, for a little depth
-- Light and dark, colours from the cover or from the phone, colour-blind palettes; phones and tablets
+- Background picture, gradient or a picture of your own, with background opacity
+- MilkDrop visualizer with Reduce flashing
+- Winamp skins (`.wsz`), from a file or the [Winamp Skin Museum](https://skins.webamp.org)
+- Color themes, Material colors and colors from the cover
+- Light and dark
+- Color blindness palettes
+- Phone and tablet layouts
+- English, Spanish and Catalan
 
-**And an honest attempt at less AI music** in searches, with rules you set. It can't tell for sure, and says so.
+More detail on each: [android/README.md](android/README.md).
 
-More, in detail: [android/README.md](android/README.md).
+## Install
 
-## Build it
+Android 8 or newer, on a 64-bit ARM phone or tablet.
 
-It's Rust: the player, the sound engine and everything behind the screens, which [Slint](https://slint.dev) draws. A little Java sits where Android wants its own classes, and MilkDrop is projectM's C++.
+1. In the F-Droid app, open Settings → Repositories → +.
+2. Add `https://git.softnoise.space/fdroid/site/repo`.
+3. Search for nekozame Tunes and install it. Updates come through F-Droid.
+
+Or download the APK from the [releases](https://git.softnoise.space/nekozame-tunes/releases.html).
+
+Both are the same build, signed with the same key:
+
+```
+SHA-256 09:86:CF:CD:0B:41:02:D6:18:C1:01:DE:8B:EB:6B:CA:35:14:41:AA:DB:3F:80:7D:CB:1D:67:B8:3D:6C:24:8D
+```
+
+## Build
 
 ```sh
 RELEASE=1 ABI=arm64-v8a ./android/build.sh
 ```
 
-What it needs, and how the releases are made: [android/README.md](android/README.md#build).
+What it needs and how the releases are made: [android/README.md](android/README.md#build).
+
+## Source
+
+The source is at [git.softnoise.space](https://git.softnoise.space/nekozame-tunes/). [GitHub](https://github.com/purplekairi1312/nekozame-tunes) has a mirror.
 
 ## Credits
 
-- The picture behind the app and the icon are by purplekairi1312, made by hand: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (`android/art/CREDITS.md`)
-- MilkDrop is [projectM](https://github.com/projectM-visualizer/projectm); Paulstretch is Nasca Octavian Paul's, from Audacity's effect; headphone settings are AutoEq's; the surround uses MIT's KEMAR head measurements (Gardner and Martin, 1994)
-- Song details are MusicBrainz's, lyrics [lrclib.net](https://lrclib.net)'s, covers the [Cover Art Archive](https://coverartarchive.org)'s
-- The Winamp skin in the screenshot is Winamp's own default one, Nullsoft's; skins don't come with the app
-- The symbols are Google's Material Symbols; the services' marks are from [Simple Icons](https://simpleicons.org) and belong to their owners
-
-YouTube Music, YouTube, SoundCloud and Deezer aren't free services; the app only reads from them.
+- Background picture and icon: purplekairi1312 (`android/art/CREDITS.md`)
+- Interface: [Slint](https://slint.dev)
+- MilkDrop: [projectM](https://github.com/projectM-visualizer/projectm)
+- Paulstretch: Nasca Octavian Paul, from Audacity's effect
+- Headphone profiles: AutoEq
+- Surround: MIT's KEMAR head measurements (Gardner and Martin, 1994)
+- Song details: MusicBrainz
+- Lyrics: lrclib.net
+- Covers: the [Cover Art Archive](https://coverartarchive.org)
+- Symbols: Google's Material Symbols
+- Service marks: [Simple Icons](https://simpleicons.org)
+- The Winamp skin in the screenshot is Winamp's default one, by Nullsoft. Skins don't come with the app
 
 ## License
 
-GPL-3.0-or-later (`LICENSE`). The picture and the icon are not under it: see Credits.
+- Code: GPL-3.0-or-later (`LICENSE`)
+- Background picture and icon: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+
+nekozame Tunes isn't affiliated with Google, YouTube, Bandcamp, SoundCloud, Last.fm, Sony or Winamp. Their names and marks belong to their owners.

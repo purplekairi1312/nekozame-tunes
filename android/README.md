@@ -33,7 +33,7 @@ The player on a phone, in Rust: the screens are [Slint](https://slint.dev), the 
 
 ## Install
 
-- From F-Droid, with updates: in the F-Droid app, Settings → Repositories → +, and add `https://purplekairi1312.github.io/fdroid/repo`. Then search for nekozame Tunes
+- From F-Droid, with updates: in the F-Droid app, Settings → Repositories → +, and add `https://git.softnoise.space/fdroid/site/repo`. Then search for nekozame Tunes
 - Or the APK from the releases (where: [Get it](../README.md#get-it)), for phones and tablets with a 64-bit ARM processor (nearly all of them)
 
 Both are the same build, signed with the same key (SHA-256 `09:86:CF:CD:0B:41:02:D6:18:C1:01:DE:8B:EB:6B:CA:35:14:41:AA:DB:3F:80:7D:CB:1D:67:B8:3D:6C:24:8D`).
@@ -64,7 +64,7 @@ It builds the Rust library (in the `android` profile: thin LTO, LLVM crashes on 
 
 They make themselves, on the machine that holds the signing key (`auto-release.sh`, run by two timers there):
 
-- A tag `android-v1.2.3` (with the same `versionName`, and a new `versionCode`, in `app/build.gradle.kts`) is built, signed and put in nekozame's F-Droid repo within a quarter of an hour. GitHub then attaches that APK to the tag's release (`.github/workflows/android-release.yml`)
+- A tag `android-v1.2.3` (with the same `versionName`, and a new `versionCode`, in `app/build.gradle.kts`) is built, signed and put in nekozame's F-Droid repo within a quarter of an hour. The GitHub mirror then attaches that APK to the tag's release (`.github/workflows/android-release.yml`)
 - Once a week the crates it's built from are brought up to date (`cargo update`). When any changed, the tests pass and the new build starts in an emulator (`smoke-test.sh`), it's released as the next version by itself. That's how fixes in the libraries reach phones (RustyPipe's above all, which follows YouTube's changes) without anyone doing anything
 - Commits made since the last tag are never released by themselves: they wait for their tag
 - YouTube changes how it gives its audio now and then. The ways the app asks for it are in `youtube.json`: several, the next one used when one fails. The app fetches the newest list from this repository's `youtube` branch, twice a day, and `auto-release.sh youtube` tries them and puts a better list there (from yt-dlp's clients), so a fix needs no new version
