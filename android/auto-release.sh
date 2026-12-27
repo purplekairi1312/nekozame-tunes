@@ -108,6 +108,9 @@ publish() {
     # its page in F-Droid: the store texts and pictures (fastlane's names, as F-Droid's own)
     rm -rf "$FD/metadata/$PKG"
     cp "$SRC/android/fdroid/$PKG.yml" "$FD/metadata/$PKG.yml"
+    # (the version F-Droid suggests is the one published now, whatever the file was left
+    # saying: with an older one there, clients take the new ones for betas and don't offer them)
+    sed -i "s/^CurrentVersion: .*/CurrentVersion: $n/; s/^CurrentVersionCode: .*/CurrentVersionCode: $c/" "$FD/metadata/$PKG.yml"
     for l in "$SRC"/android/fastlane/metadata/android/*/; do
         to=$FD/metadata/$PKG/$(basename "$l")
         mkdir -p "$to"
