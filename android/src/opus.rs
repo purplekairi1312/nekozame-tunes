@@ -1,8 +1,8 @@
-//! Opus for the engine: symphonia reads Ogg and WebM but has no Opus decoder of its own, so a
-//! pure-Rust one (opus-decoder, RFC 8251 conformant) is put behind symphonia's Decoder here.
-//! Downloads from YouTube are Opus, and so are some stations.
+//! Opus for the engine: symphonia reads Ogg and WebM but has no Opus decoder of its own, so
+//! the reference one (libopus, as unsafe-libopus has it in Rust: no C to build) is put behind
+//! symphonia's Decoder here. Downloads from YouTube are Opus, and so are some stations.
 
-use opus_decoder::OpusDecoder;
+use unsafe_libopus::{opus_decode_float, opus_decoder_create, opus_decoder_destroy, opus_decoder_init, OpusDecoder};
 use symphonia::core::audio::{AsAudioBufferRef, AudioBuffer, AudioBufferRef, Channels, Signal, SignalSpec};
 use symphonia::core::codecs::{CodecDescriptor, CodecParameters, CodecRegistry, Decoder, DecoderOptions, FinalizeResult, CODEC_TYPE_OPUS};
 use symphonia::core::errors::{decode_error, Result};
@@ -15,9 +15,22 @@ const RATE: u32 = 48_000;
 /// the longest a packet can be: 120 ms
 const MOST: usize = 5760;
 
+/// libopus's decoder: made, asked and freed through its own calls
+struct Dec(*mut OpusDecoder);
+
+// (only ever used by the one that holds it, through &mut)
+unsafe impl Send for Dec {}
+unsafe impl Sync for Dec {}
+
+impl Drop for Dec {
+    fn drop(&mut self) {
+        unsafe { opus_decoder_destroy(self.0) }
+    }
+}
+
 pub struct Opus {
     params: CodecParameters,
-    dec: OpusDecoder,
+    dec: Dec,
     channels: usize,
     pcm: Vec<f32>,
     buf: AudioBuffer<f32>,
@@ -26,7 +39,12 @@ pub struct Opus {
 impl Decoder for Opus {
     fn try_new(params: &CodecParameters, _: &DecoderOptions) -> Result<Self> {
         let channels = params.channels.map(|c| c.count()).unwrap_or(2).clamp(1, 2);
-        let dec = OpusDecoder::new(RATE, channels).map_err(|_| symphonia::core::errors::Error::Unsupported("opus: decoder"))?;
+        let mut err = 0;
+        let dec = unsafe { opus_decoder_create(RATE as i32, channels as i32, &mut err) };
+        if dec.is_null() || err != 0 {
+            return Err(symphonia::core::errors::Error::Unsupported("opus: decoder"));
+        }
+        let dec = Dec(dec);
         let layout = if channels == 1 { Channels::FRONT_LEFT } else { Channels::FRONT_LEFT | Channels::FRONT_RIGHT };
         let buf = AudioBuffer::new(MOST as u64, SignalSpec::new(RATE, layout));
         let mut params = params.clone();
@@ -39,7 +57,7 @@ impl Decoder for Opus {
     }
 
     fn reset(&mut self) {
-        self.dec.reset();
+        unsafe { opus_decoder_init(self.dec.0, RATE as i32, self.channels as i32) };
     }
 
     fn codec_params(&self) -> &CodecParameters {
@@ -48,13 +66,15 @@ impl Decoder for Opus {
 
     fn decode(&mut self, packet: &Packet) -> Result<AudioBufferRef<'_>> {
         // (a packet the decoder chokes on is skipped, never the end of the engine)
-        let (dec, pcm) = (&mut self.dec, &mut self.pcm);
-        let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dec.decode_float(&packet.data, pcm, false)));
+        let (dec, pcm) = (self.dec.0, &mut self.pcm);
+        let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+            opus_decode_float(dec, packet.data.as_ptr(), packet.data.len() as i32, pcm.as_mut_ptr(), MOST as i32, 0)
+        }));
         let n = match got {
-            Ok(Ok(n)) => n,
-            Ok(Err(_)) => return decode_error("opus: a packet that didn't decode"),
+            Ok(n) if n > 0 => n as usize,
+            Ok(_) => return decode_error("opus: a packet that didn't decode"),
             Err(_) => {
-                self.dec.reset();
+                self.reset();
                 return decode_error("opus: a packet that didn't decode");
             }
         };

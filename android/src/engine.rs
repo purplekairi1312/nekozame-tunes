@@ -857,6 +857,9 @@ const CHUNK: usize = 2048;
 fn run(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
     let Some((vm, bridge)) = crate::java::handles() else { return };
     let Ok(mut env) = vm.attach_current_thread_permanently() else { return };
+    // (the sound's own thread: ahead of the screen's work, so a busy phone doesn't cut the song)
+    let _ = env.call_static_method("android/os/Process", "setThreadPriority", "(I)V", &[jni::objects::JValue::Int(-16)]);
+    let _ = env.exception_clear();
     let Ok(array) = env.new_float_array((CHUNK * 2) as i32).and_then(|a| env.new_global_ref(a)) else { return };
     let _ = env.exception_clear();
     let mut out = Out { env, bridge, array, room: CHUNK * 2, rate: 0, channels: 2, upmix: None };

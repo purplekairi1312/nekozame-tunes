@@ -1,0 +1,2 @@
+- Downloaded Opus songs no longer stutter: the decoder that came with beta 17 was too slow for a phone, libopus decodes them now
+- The sound keeps going while the phone is busy with something else (a pop-up, locking and unlocking)
